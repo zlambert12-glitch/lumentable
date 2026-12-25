@@ -1,15 +1,36 @@
-# Lumentable
+<h1 align="center"><img src="docs/page/banner.jpg" width="100%" alt="Lumentable: a home for your projects and two AI assistants"></h1>
 
-> **Early test version (0.1.0).** Expect rough edges, and keep a backup of anything you put in it. Bug reports are welcome.
+<p align="center">
+Talk or type to your assistants, give them work, and watch it happen on a live 3D studio floor.<br>
+On your own Windows PC, with the Claude or ChatGPT account you already have.
+</p>
 
-**A home for your projects and two AI assistants, on your own Windows PC.**
+<p align="center">
+<a href="../../releases/tag/v0.1.0"><img src="docs/page/download.svg" width="330" alt="Download for Windows"></a><br>
+<sub><b>Early test version 0.1.0</b> · Windows 10 or 11 · free and open source</sub>
+</p>
 
-Talk or type to your assistants, give them work, and watch it happen on a live 3D studio floor. Lumentable uses the
-Claude Code or Codex program you already have, with your own account. There is no Lumentable server and no Lumentable account.
+> [!NOTE]
+> Expect rough edges, and keep a backup of anything you put in it. The setup file is not signed yet, so Windows may
+> show a warning. [Install](#install) explains what to do.
+
+<h3 id="a-look-inside"><img src="docs/page/look.svg" width="100%" alt="A look inside"></h3>
 
 ![The home screen: a glowing brain made of your projects, with one place to type or talk](docs/home.jpg)
 
-## What it does
+<p align="center"><sub><b>Home.</b> Your projects are the lights in the brain. Say what you need, or type it.</sub></p>
+
+![Four project rooms, each in its own color with its own shape floating over the table](docs/rooms.jpg)
+
+<p align="center"><sub><b>The studio floor.</b> Every project gets its own color and its own hologram.</sub></p>
+
+| The whole floor | Tasks |
+|---|---|
+| ![The studio floor with two assistants at a round table and a project floating above it](docs/floor.jpg) | ![The tasks screen, with next up on the left and finished work on the right](docs/tasks.jpg) |
+| **Setup** | **Personalize** |
+| ![The assistants step of the setup](docs/setup.jpg) | ![The Personalize page](docs/personalize.jpg) |
+
+<h3 id="what-it-does"><img src="docs/page/does.svg" width="100%" alt="What it does"></h3>
 
 - **Talk or type.** Ask a question in any room, or ask for work and an assistant starts on it.
 - **Tasks in three steps.** Two assistants can plan, work and wrap up together, and you see which step they are on.
@@ -19,18 +40,15 @@ Claude Code or Codex program you already have, with your own account. There is n
 - **On your phone**, if you turn it on: the same Studio on a private website behind a passcode.
 - **Extras:** a Spotify page, a money page for tracking only, and a picture viewer.
 
-| The studio floor | Tasks |
-|---|---|
-| ![The studio floor with two assistants at a round table and a project floating above it](docs/floor.jpg) | ![The tasks screen](docs/tasks.jpg) |
-| **Setup** | **Personalize** |
-| ![The assistants step of the setup](docs/setup.jpg) | ![The Personalize page](docs/personalize.jpg) |
+Lumentable starts the Claude Code or Codex program on your PC, with your own account. There is no Lumentable server and no
+Lumentable account.
 
-## Install
+<h3 id="install"><img src="docs/page/install.svg" width="100%" alt="Install"></h3>
 
 You need Windows 10 or 11 (64-bit), Chrome or Edge, and your own Claude or ChatGPT account that can use Claude Code
 or Codex.
 
-1. Download `Lumentable Setup.exe` from the **Releases** page of this repository. If there is no release yet,
+1. Download **Lumentable.Setup.exe** from the [release page](../../releases/tag/v0.1.0), or
    [build it yourself](#build-it-yourself).
 2. Open it and choose **Install**. It needs no administrator rights.
 3. Lumentable opens and asks for your name, your AI account and your assistants. Only your name is required.
@@ -40,7 +58,7 @@ from this repository or built it yourself: **More info**, then **Run anyway**.
 
 [GUIDE.txt](GUIDE.txt) covers the phone website, updating, removing, and where your files are.
 
-## Know before you use it
+<h3 id="know-before-you-use-it"><img src="docs/page/know.svg" width="100%" alt="Know before you use it"></h3>
 
 - **The assistants read, and during tasks change, files in your Studio folder.** Running commands is off unless you
   allow it. Turn it on only if you are comfortable with an AI running programs on your PC. Keep a backup.
@@ -51,7 +69,7 @@ from this repository or built it yourself: **More info**, then **Run anyway**.
 - **The phone website goes through Cloudflare.** It is off until you turn it on. Anyone with your passcode can use
   your Studio, so choose a long one and never share it.
 
-## Build it yourself
+<h3 id="build-it-yourself"><img src="docs/page/build.svg" width="100%" alt="Build it yourself"></h3>
 
 You need Windows, [Node.js](https://nodejs.org) 24 or newer from the official installer, and `cloudflared`. There are no
 packages to install.
@@ -69,12 +87,12 @@ packages to install.
 [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) explains the code. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to test
 and send a change.
 
-## Help
+<h3 id="help"><img src="docs/page/help.svg" width="100%" alt="Help"></h3>
 
 - Something is broken: open an issue with the **Bug report** form.
 - A security problem: please do not open an issue. See [SECURITY.md](SECURITY.md).
 
-## License
+<h3 id="license"><img src="docs/page/license.svg" width="100%" alt="License"></h3>
 
 [MIT](LICENSE). Software by others is listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 

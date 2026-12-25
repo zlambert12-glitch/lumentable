@@ -1,0 +1,14 @@
+{
+  "name": "lumentable",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A home for your projects and two AI assistants, on your own Windows PC.",
+  "license": "MIT",
+  "engines": { "node": ">=24" },
+  "os": ["win32"],
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node test/two-copies.cjs",
+    "test:screens": "node test/screens.cjs out/screens"
+  }
+}

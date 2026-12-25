@@ -1,0 +1,58 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping. This page is public: please take out names, project details, passcodes, keys and the address of your phone website, also from pictures.
+        For a security problem, use the Security tab instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lumentable version
+      description: In Windows Settings, Apps, Installed apps, Lumentable.
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options: [Windows 11, Windows 10]
+    validations:
+      required: true
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options: [Chrome, Edge, Phone browser, Not sure]
+    validations:
+      required: true
+  - type: dropdown
+    id: ai
+    attributes:
+      label: AI program
+      options: [Claude Code, Codex, Both, None yet]
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Pictures or anything else

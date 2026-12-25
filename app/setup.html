@@ -1,0 +1,294 @@
+<!doctype html><html lang=en>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Set up your Studio</title>
+<link rel=icon href="/favicon.ico">
+<meta name=studio-session content="SETUP_TOKEN">
+<meta name=setup-profile content="SETUP_PROFILE">
+<style>
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+html { background:#050914; color-scheme:dark }
+body {
+  --a:#43e8ff;
+  --c0:#c194ff;
+  --c1:#5affee;
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  background:radial-gradient(ellipse 80% 55% at 74% 44%,color-mix(in srgb,var(--a) 11%,#071022),#060b17 62%,#04070f);
+  color:#e6f3ff;
+  font:16px/1.55 Sora,'Segoe UI Variable','Segoe UI',sans-serif
+}
+h1,h2,.steps,.go,.brandName,.hello,.person b {
+  font-family:Bahnschrift,'Segoe UI',sans-serif;
+  font-weight:400
+}
+.top {
+  display:flex;
+  align-items:center;
+  gap:28px;
+  padding:22px 44px;
+  border-bottom:1px solid color-mix(in srgb,var(--a) 34%,transparent);
+  min-height:78px
+}
+.steps {
+  display:flex;
+  gap:34px;
+  margin:auto;
+  font-size:12px;
+  letter-spacing:.6px;
+  color:#7f9bb8;
+  list-style:none;
+  padding:0
+}
+.steps li { display:flex; align-items:center; gap:11px }
+.steps li:before { content:""; width:9px; height:9px; border-radius:50%; border:1.5px solid #5d7894 }
+.steps .now { color:#f2fbff }
+.steps .now:before,.steps .done:before { background:var(--a); border-color:var(--a) }
+.steps .now:before { box-shadow:0 0 14px var(--a) }
+.steps .done { color:#b9d3e8 }
+#back { color:var(--a) }
+main {
+  flex:1;
+  width:min(1240px,92vw);
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:minmax(0,560px) minmax(0,1fr);
+  gap:clamp(40px,7vw,110px);
+  padding:clamp(28px,6vh,64px) 0 40px;
+  align-items:start
+}
+h1 { font-size:30px; line-height:1.2; margin:0 0 10px }
+h2 { font-size:19px; margin:0 0 6px }
+p { margin:0 0 22px; color:#a9c2dc }
+.dim { font-size:14px; color:#8fabc8 }
+label,.lab { display:block; margin:20px 0 7px; font-size:14px; color:#cfe3f5 }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:0 20px }
+input:not([type=checkbox],[type=file],[type=color],[type=radio]),textarea {
+  width:100%;
+  padding:12px 15px;
+  border-radius:12px;
+  border:1px solid color-mix(in srgb,var(--a) 34%,transparent);
+  background:#07101fd9;
+  color:#f4fbff;
+  font:inherit;
+  outline:0
+}
+textarea { resize:vertical; min-height:92px }
+::placeholder { color:#7d98b3 }
+:focus-visible { outline:2px solid var(--a); outline-offset:3px }
+input:focus-visible,textarea:focus-visible {
+  outline:0!important;
+  border-color:var(--a)!important;
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--a) 38%,transparent)
+}
+button {
+  font:inherit;
+  cursor:pointer;
+  border:0;
+  background:none;
+  color:var(--a);
+  padding:8px 2px;
+  border-radius:8px
+}
+button:hover,a:hover { filter:brightness(1.2) }
+a { color:var(--a) }
+.go {
+  background:var(--a);
+  color:#04131c;
+  padding:0 34px;
+  height:52px;
+  border-radius:26px;
+  font-size:14px;
+  letter-spacing:.4px;
+  box-shadow:0 0 30px color-mix(in srgb,var(--a) 34%,transparent)
+}
+.go:disabled { opacity:.5; cursor:default }
+.end { display:flex; align-items:center; gap:26px; margin-top:34px }
+#say { color:#ffb9a8; margin:16px 0 0; min-height:1.55em }
+#say.good { color:#8dffb8 }
+.colors { display:flex; flex-wrap:wrap; gap:12px; align-items:center }
+.colors label { margin:0; position:relative; width:34px; height:34px; border-radius:50%; cursor:pointer }
+.colors input { position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; cursor:pointer }
+.colors span {
+  display:block;
+  width:100%;
+  height:100%;
+  border-radius:50%;
+  background:var(--c);
+  box-shadow:0 0 0 3px #060b17,0 0 0 4px transparent
+}
+.colors :checked+span,.colors .picked span { box-shadow:0 0 0 3px #060b17,0 0 0 5px var(--c) }
+.colors :focus-visible+span { outline:2px solid #fff; outline-offset:7px }
+.colors .own span { background:conic-gradient(#ff7a7a,#ffd66b,#7dff9a,#6fe6ff,#a99bff,#ff8be0,#ff7a7a) }
+.drop {
+  display:flex;
+  align-items:center;
+  gap:18px;
+  padding:14px;
+  border-radius:14px;
+  border:1px dashed color-mix(in srgb,var(--a) 42%,transparent);
+  transition:background .15s
+}
+.drop.over { background:color-mix(in srgb,var(--a) 14%,transparent); border-style:solid }
+.drop .pic { width:58px; height:58px; flex:none; display:grid; place-items:center }
+.drop img { max-width:100%; max-height:100% }
+.drop .dim { display:block }
+.drop button { padding:2px 0; margin-right:16px }
+.check { display:flex; gap:12px; align-items:flex-start; cursor:pointer }
+.check input { margin-top:5px; width:16px; height:16px; flex:none; accent-color:var(--a) }
+.app {
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:2px 18px;
+  align-items:center;
+  padding:20px 0;
+  border-bottom:1px solid color-mix(in srgb,var(--a) 20%,transparent)
+}
+.app b { font-weight:600; font-size:18px }
+.app span { color:#a9c2dc; grid-column:1 }
+.app .ok { color:#8dffb8 }
+.app .do { grid-column:2; grid-row:1/3; display:flex; gap:20px; align-items:center }
+.app .do button { border:1px solid var(--a); border-radius:20px; padding:8px 20px }
+.mate {
+  display:grid;
+  grid-template-columns:96px minmax(0,1fr);
+  gap:22px;
+  padding:22px 0;
+  border-bottom:1px solid color-mix(in srgb,var(--a) 20%,transparent)
+}
+.mate .lab,.mate label:first-child { margin-top:0 }
+.mate .two { align-items:end }
+.mate .colors { margin-top:18px; gap:10px }
+.mate .colors label { width:26px; height:26px }
+.face {
+  width:88px;
+  height:88px;
+  border-radius:50%;
+  border:2px solid var(--c);
+  color:var(--c);
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  font-size:30px;
+  padding:0;
+  background:color-mix(in srgb,var(--c) 13%,transparent);
+  box-shadow:0 0 22px color-mix(in srgb,var(--c) 34%,transparent)
+}
+.face img { width:100%; height:100%; object-fit:cover }
+.mate .small { font-size:13px; display:block; width:92px; text-align:center; color:var(--a) }
+.seg {
+  display:flex;
+  border:1px solid color-mix(in srgb,var(--a) 34%,transparent);
+  border-radius:12px;
+  overflow:hidden
+}
+.seg label { flex:1; margin:0; text-align:center; position:relative; cursor:pointer }
+.seg input { position:absolute; inset:0; opacity:0; margin:0; cursor:pointer }
+.seg span { display:block; font-size:16px; padding:12px 6px; color:#a9c2dc }
+.seg :checked+span { background:color-mix(in srgb,var(--a) 22%,transparent); color:#f4fbff }
+.seg :focus-visible+span { outline:2px solid var(--a); outline-offset:-3px; border-radius:12px }
+details { margin-top:24px }
+summary { cursor:pointer; color:var(--a) }
+.look {
+  position:sticky;
+  top:40px;
+  padding:28px 30px 34px;
+  border-radius:18px;
+  border:1px solid color-mix(in srgb,var(--a) 40%,transparent);
+  background:#050a16b8;
+  box-shadow:0 0 60px color-mix(in srgb,var(--a) 13%,transparent)
+}
+.brand { display:flex; align-items:center; gap:13px; height:46px }
+.brand img { height:44px; max-width:210px; object-fit:contain }
+.brand svg { width:40px; height:40px; flex:none; color:var(--a) }
+.brandName { font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.orbit { height:150px; margin:20px 0 8px; display:grid; place-items:center }
+.orbit svg { width:200px; height:150px; color:var(--a) }
+.hello { text-align:center; font-size:21px; line-height:1.3; overflow-wrap:anywhere }
+.bar {
+  height:44px;
+  margin:20px 0 28px;
+  border-radius:22px;
+  border:1px solid color-mix(in srgb,var(--a) 50%,transparent);
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:5px;
+  color:#8fabc8;
+  font-size:14px
+}
+.bar i {
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  background:var(--a);
+  box-shadow:0 0 18px color-mix(in srgb,var(--a) 60%,transparent)
+}
+.people { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+.person { display:flex; align-items:center; gap:12px; min-width:0 }
+.person .face { width:46px; height:46px; font-size:17px; flex:none }
+.person b { display:block; font-size:12.5px; overflow:hidden; text-overflow:ellipsis }
+.person small { color:#8fabc8 }
+.edit .step { padding-bottom:44px }
+.edit .step h1 { font-size:23px }
+.edit main { padding-bottom:120px }
+.edit .end {
+  position:fixed;
+  inset:auto 0 0;
+  z-index:2;
+  margin:0;
+  padding:16px max(4%,calc((100% - 1240px)/2));
+  background:#060b17;
+  border-top:1px solid color-mix(in srgb,var(--a) 34%,transparent)
+}
+.edit #say {
+  position:fixed;
+  bottom:29px;
+  left:calc(max(4%,(100% - 1240px)/2) + 150px);
+  right:4vw;
+  z-index:3;
+  margin:0
+}
+@media(max-width:940px) {
+  main { grid-template-columns:minmax(0,600px); justify-content:center }
+  .look { position:static; order:2 }
+  .top { padding:16px 5vw }
+  .steps { gap:18px; font-size:11px }
+}
+@media(max-width:560px) {
+  .two,.mate { grid-template-columns:1fr }
+  .mate .two .lab { margin-top:20px }
+  .steps li:not(.now) { font-size:0; gap:0 }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .step { animation:in .3s ease-out }
+  @keyframes in {
+    from { opacity:0; transform:translateX(14px) }
+  }
+}
+</style>
+<body><div class=top><button type=button id=back hidden>← Back to the Studio</button><ol class=steps><li>Your Studio<li>Your AI<li>Your assistants</ol></div>
+<main><form autocomplete=off novalidate>
+<section class=step><h1>Make it yours</h1><p>Everything here stays on this PC, and you can change it whenever you like. Lumentable is an early test version, so keep a backup of anything important.</p>
+<div class=two><div><label for=owner>Your name</label><input id=owner maxlength=24></div><div><label for=studio>Name of your Studio</label><input id=studio maxlength=24 placeholder="My Studio"></div></div>
+<div class=lab id=colorLab>Main color</div><div class=colors id=accent role=radiogroup aria-labelledby=colorLab></div>
+<div class=lab>Your logo <span class=dim>(optional)</span></div><div class=drop id=logoDrop><div class=pic id=logoPic></div><div><button type=button id=logoPick>Choose a picture</button><button type=button id=logoOff hidden>Remove</button><span class=dim>Or drop one here. PNG, JPG, WebP or SVG.</span></div></div>
+<label class=check id=namedRow hidden><input type=checkbox id=named checked><span>Show the Studio's name beside the logo</span></label></section>
+<section class=step><h1>Connect your AI</h1><p>Your assistants run on your own Claude or ChatGPT account and use its limits. One is enough. You sign in on their own page, so the Studio never sees your password.</p>
+<div class=app data-app=claude><b>Claude</b><span role=status>Checking…</span><div class=do hidden><button type=button></button><a href="https://code.claude.com/docs/en/setup" target=_blank rel=noreferrer>How to install</a></div></div>
+<div class=app data-app=codex><b>ChatGPT Codex</b><span role=status>Checking…</span><div class=do hidden><button type=button></button><a href="https://github.com/openai/codex#readme" target=_blank rel=noreferrer>How to install</a></div></div>
+<p class=dim style="margin-top:20px">Claude needs a paid plan. Install opens a window that runs the maker's own installer and then asks you to sign in.</p></section>
+<section class=step><h1>Meet your assistants</h1><p id=mateNote>Keep these two as they are, or give them your own names, pictures and colors.</p>
+<div id=mates></div>
+<div id=projectPart><label for=projects>What are you working on? <span class=dim>(optional, one project per line)</span></label><textarea id=projects placeholder="Garden plan&#10;My first game"></textarea></div>
+<details id=more><summary>More options</summary>
+<label class=check><input type=checkbox id=commands><span>Let Claude run commands on this PC during tasks, for building and testing. Commands are not limited to your Studio folder, so leave this off if you are unsure. Codex runs commands inside its own sandbox either way.</span></label>
+<div id=passPart><div class=two><div><label for=p0>Phone passcode</label><input id=p0 type=password maxlength=200 autocomplete=new-password></div><div><label for=p1>Same again</label><input id=p1 type=password maxlength=200 autocomplete=new-password></div></div><p class=dim style="margin-top:8px">For opening your Studio on your phone, at least 10 characters. You can also set it later on the Phone page.</p></div></details></section>
+<div class=end><button class=go>Continue</button><button type=button id=prev hidden>Back</button></div><p id=say role=alert></p>
+</form>
+<aside class=look aria-hidden=true><div class=brand></div><div class=orbit><svg viewBox="0 0 200 150" fill=none stroke=currentColor><ellipse cx=100 cy=75 rx=92 ry=30 opacity=.35 /><ellipse cx=100 cy=75 rx=92 ry=30 opacity=.35 transform="rotate(60 100 75) scale(.8) translate(25 18.7)"/><ellipse cx=100 cy=75 rx=92 ry=30 opacity=.35 transform="rotate(120 100 75) scale(.8) translate(25 18.7)"/><circle cx=100 cy=75 r=34 stroke-width=1.6 /><circle cx=100 cy=75 r=9 fill=currentColor stroke=none /></svg></div><div class=hello></div><div class=bar><i></i>Say it, or type it</div><div class=people></div></aside>
+</main><input type=file id=file accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+<script src="/setup.js"></script></body></html>

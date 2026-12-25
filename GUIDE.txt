@@ -1,0 +1,57 @@
+LUMENTABLE: QUICK GUIDE
+
+This is an early test version (0.1.0). Expect rough edges, and keep a backup of
+anything you put in it.
+
+Install (a few minutes)
+1. Open "Lumentable Setup.exe" and choose Install. It needs no administrator
+   rights. Windows may say "Windows protected your PC", because the file is not
+   signed with a paid certificate. Only go on if you got it straight from
+   someone you trust: More info, then Run anyway.
+2. The Studio opens by itself and asks three things: your name and look, your AI
+   account, and your two assistants. Only your name is required.
+3. Choose Open my Studio. Later, use "Lumentable" on the desktop.
+
+You need
+- A Windows 10 or 11 PC (64-bit), with Chrome or Edge.
+- Your own Claude account (a paid plan) or ChatGPT account with Codex. One is
+  enough. If its program is not on your PC yet, Install in the second step gets
+  it from its maker and then asks you to sign in.
+
+Make it yours
+Open Personalize in the left menu whenever you like: your name, the Studio's
+name, logo and main color, and each assistant's name, picture and color.
+
+On your phone
+1. In the Studio on the PC, open Phone.
+2. Choose a passcode of at least 10 characters, then Turn on.
+3. Scan the code with your phone and enter the passcode.
+The website shows the Studio on this PC live, so there is nothing to sync.
+The PC has to be on and awake. The address changes when the Studio restarts;
+the Phone page always shows the new one. If you own a domain, "Use a fixed
+address" gives you one that stays. Never share your passcode: whoever has it
+can use your Studio, and so your assistants on this PC.
+
+Private by design
+There is no shared server and no shared account. Nobody else's Studio can see
+yours, and yours cannot see theirs. What does leave your PC:
+- Messages and the files an assistant reads go to your own Claude or Codex
+  account, as they do when you use those programs yourself.
+- With the phone website on, pages travel through Cloudflare.
+- Money and music ask their own services only if you use those pages.
+- Dictation may use your browser's speech service.
+
+Where your things are
+- Your Studio folder: "My Studio" in your user folder. Notes, messages, tasks,
+  pictures and project files. Back this up.
+- Your passcode (scrambled), money page and music sign-in:
+  %LOCALAPPDATA%\My Studio
+- The program: %LOCALAPPDATA%\Programs\Lumentable
+
+Update
+Close the Studio, turn off its phone website, and run the new setup file. Your
+Studio folder and settings are kept.
+
+Remove
+Windows Settings, Apps, Installed apps, Lumentable, Uninstall. Your Studio folder
+is kept; delete it yourself only if you no longer want your notes.

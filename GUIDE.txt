@@ -1,6 +1,6 @@
 LUMENTABLE: QUICK GUIDE
 
-This is an early test version (0.1.0). Expect rough edges, and keep a backup of
+This is an early test version (0.1.1). Expect rough edges, and keep a backup of
 anything you put in it.
 
 Install (a few minutes)

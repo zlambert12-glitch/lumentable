@@ -72,7 +72,7 @@ function layOut(stage, icon) {
   const app = path.join(stage, 'app');
   fs.cpSync(path.join(root, 'app'), app, { recursive: true });
   const day = new Date().toISOString().slice(0, 10);
-  fs.writeFileSync(path.join(app, 'studio-app.txt'), 'Lumentable 0.1.0, built ' + day + '\r\n');
+  fs.writeFileSync(path.join(app, 'studio-app.txt'), 'Lumentable 0.1.1, built ' + day + '\r\n');
   ps(['-File', path.join(root, 'installer', 'icon.ps1'), path.join(app, 'studio-icon.png'), icon]);
   checkScripts(app);
 

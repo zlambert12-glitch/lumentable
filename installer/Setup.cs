@@ -22,7 +22,7 @@ using Microsoft.Win32;
 [assembly: AssemblyFileVersion(Setup.Version + ".0")]
 
 static class Setup {
-  public const string Version = "0.1.0";
+  public const string Version = "0.1.1";
   static string Local {
     get {
       return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -305,7 +305,7 @@ class SetupWindow : Form {
       for (int i = 4; i > 0; i--) using (GraphicsPath p = Pill(new RectangleF(line.X - i * 2, line.Y - i * 2, full + i * 4, line.Height + i * 4))) using (SolidBrush b = new SolidBrush(Color.FromArgb(18, light))) g.FillPath(b, p);
       using (GraphicsPath p = Pill(new RectangleF(line.X, line.Y, full, line.Height))) using (SolidBrush b = new SolidBrush(light)) g.FillPath(b, p);
       Say(g, percent + "%", "Segoe UI", 14, 318, 26, Color.FromArgb(143, 171, 200));
-    } else if (state != "failed") Say(g, "Early test version 0.1.0. No administrator rights needed.", "Segoe UI", 13, 348, 24, Color.FromArgb(143, 171, 200));
+    } else if (state != "failed") Say(g, "Early test version 0.1.1. No administrator rights needed.", "Segoe UI", 13, 348, 24, Color.FromArgb(143, 171, 200));
   }
   void Say(Graphics g, string t, string font, float px, float y, float height, Color c) {
     using (Font f = F(font, px)) TextRenderer.DrawText(g, t, f, new Rectangle(S(50), S(y), S(460), S(height)), c, TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak);

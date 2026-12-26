@@ -7,8 +7,11 @@ $Host.UI.RawUI.WindowTitle = "Install $name"
 Write-Host "Installing $name from $from"
 Write-Host "This can take a minute or two."
 Write-Host ""
+# Without this, Codex's installer stops at the end to ask "Start Codex now?", before the sign-in below.
+$env:CODEX_NON_INTERACTIVE = '1'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm $from | iex"
-$env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + (Join-Path $HOME '.local\bin') + ';' + $env:Path
+Remove-Item Env:CODEX_NON_INTERACTIVE
+$env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + (Join-Path $env:USERPROFILE '.local\bin') + ';' + (Join-Path $env:LOCALAPPDATA 'Programs\OpenAI\Codex\bin') + ';' + $env:Path
 Write-Host ""
 if (-not (Get-Command $App -ErrorAction SilentlyContinue)) {
   Write-Host "$name was not installed. Close this window and choose How to install in the Studio."

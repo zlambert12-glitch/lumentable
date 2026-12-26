@@ -6,8 +6,8 @@ On your own Windows PC, with the Claude or ChatGPT account you already have.
 </p>
 
 <p align="center">
-<a href="../../releases/tag/v0.1.0"><img src="docs/page/download.svg" width="330" alt="Download for Windows"></a><br>
-<sub><b>Early test version 0.1.0</b> · Windows 10 or 11 · free and open source</sub>
+<a href="../../releases/tag/v0.1.1"><img src="docs/page/download.svg" width="330" alt="Download for Windows"></a><br>
+<sub><b>Early test version 0.1.1</b> · Windows 10 or 11 · free and open source</sub>
 </p>
 
 > [!NOTE]
@@ -48,7 +48,7 @@ Lumentable account.
 You need Windows 10 or 11 (64-bit), Chrome or Edge, and your own Claude or ChatGPT account that can use Claude Code
 or Codex.
 
-1. Download **Lumentable.Setup.exe** from the [release page](../../releases/tag/v0.1.0), or
+1. Download **Lumentable.Setup.exe** from the [release page](../../releases/tag/v0.1.1), or
    [build it yourself](#build-it-yourself).
 2. Open it and choose **Install**. It needs no administrator rights.
 3. Lumentable opens and asks for your name, your AI account and your assistants. Only your name is required.

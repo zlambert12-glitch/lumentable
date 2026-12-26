@@ -10,7 +10,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("Lumentable")]
 [assembly: AssemblyProduct("Lumentable")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.1.1.0")]
 
 static class Launcher {
   static bool Has(string[] args, string a) {

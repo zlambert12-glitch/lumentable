@@ -43,6 +43,7 @@ function locate(app) {
   const dirs = [
     ...split(process.env.PATH || process.env.Path || ''),
     path.join(os.homedir(), '.local', 'bin'),
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'OpenAI', 'Codex', 'bin'),
     process.env.APPDATA && path.join(process.env.APPDATA, 'npm')
   ].filter(Boolean);
   return find(app, dirs) || (process.env.STUDIO_NO_SAVED_PATH ? '' : find(app, split(savedPath())));

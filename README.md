@@ -25,7 +25,7 @@ On your own Windows PC, with the Claude or ChatGPT account you already have.
 <p align="center"><sub><b>The studio floor.</b> Every project gets its own color and its own hologram.</sub></p>
 
 | The whole floor | Tasks |
-|---|---|
+|:---:|:---:|
 | ![The studio floor with four assistants at a round table and a project floating above it](docs/floor.jpg) | ![The tasks screen, with next up on the left and finished work on the right](docs/tasks.jpg) |
 | **Setup** | **Team** |
 | ![The assistants step of the setup](docs/setup.jpg) | ![The Team page, where each assistant gets a name, a figure and an AI](docs/team.jpg) |
@@ -44,7 +44,7 @@ On your own Windows PC, with the Claude or ChatGPT account you already have.
 - **On your phone**, if you turn it on: the same Studio on a private website behind a passcode.
 - **Extras:** a Spotify page, a money page for tracking only, and a picture viewer.
 
-Lumentable starts the Claude Code or Codex program on your PC, with your own account. There is no Lumentable server and no
+Lumentable starts the AI program on your PC, such as Claude Code or Codex, with your own account. There is no Lumentable server and no
 Lumentable account.
 
 <h3 id="install"><img src="docs/page/install.svg" width="100%" alt="Install"></h3>
@@ -64,10 +64,12 @@ from this repository or built it yourself: **More info**, then **Run anyway**.
 
 <h3 id="know-before-you-use-it"><img src="docs/page/know.svg" width="100%" alt="Know before you use it"></h3>
 
-- **During tasks, assistants change files in your Studio folder only.** If a job needs another folder they ask, and you
-  can allow it under Personalize. Codex can also write in Windows' temporary folder, and a program of your own is not
-  held to this. Running commands is off for Claude, Gemini and other models unless you allow it, and commands are not
-  limited to the folder. Codex runs commands inside its own sandbox. Turn it on only if you are comfortable with an AI running programs on your PC. Keep a backup.
+- **Assistants change files in your Studio folder only.** If a task needs another folder they ask, and you can allow it
+  under Personalize. Two exceptions: Codex can also write in Windows' temporary folder, and a program you add yourself
+  is not limited.
+- **Running commands is off** for Claude, Gemini and other models unless you allow it. Codex runs them inside its own
+  sandbox. Commands you allow are not limited to the folder, so turn it on only if you are comfortable with that.
+- **Keep a backup** of anything important on another drive.
 - **What you send goes to your AI provider.** Messages and the files an assistant reads go to the service that
   assistant runs on, such as Anthropic, OpenAI or Google, through your own account, and count toward your own limits.
 - **Your AI account has its own rules.** Whether a plan may be used through an app like this is up to its

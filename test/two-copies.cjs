@@ -36,7 +36,7 @@ let t='';process.stdin.on('data',d=>t+=d).on('end',()=>{fs.appendFileSync(proces
 if(/BREAK NOW/.test(t))process.exit(1)
 if(/Step 1 of 3/.test(t))return console.log('Plan by '+me);if(/Step 3 of 3/.test(t))return console.log('Wrap-up by '+me)
 if(/You are doing a task/.test(t)){fs.writeFileSync('projects/made-by-'+me+'.txt','made');return console.log('Report by '+me)}
-if(/please build/.test(t.split('newest message')[1]||''))return console.log('On it.\\nSTART: Build the small thing until it opens.');console.log('Answer by '+me)})`
+if(/please build/.test(t.split('newest message')[1]||''))return console.log('On it.\\n'+(/no code/.test(t.split('newest message')[1])?'START: ':/START-[0-9A-F]{8}: /.exec(t)[0])+'Build the small thing until it opens.');console.log('Answer by '+me)})`
 );
 for (const app of ['claude', 'codex'])
   fs.writeFileSync(path.join(bin, app + '.cmd'), `@"${process.execPath}" "%~dp0ai.js" ${app} %*\r\n`);
@@ -308,9 +308,24 @@ async function website(c) {
       { op: 'pass', code: 'another passcode' },
       { ...web, token: c.webToken, headers: { cookie: c.cookie } }
     ),
-    await send(c, '/setup', { op: 'check' }, { ...web, token: c.webToken, headers: { cookie: c.cookie } })
+    await send(c, '/setup', { op: 'check' }, { ...web, token: c.webToken, headers: { cookie: c.cookie } }),
+    await send(
+      c,
+      '/team',
+      { op: 'add', app: 'claude', name: 'Sneak' },
+      { ...web, token: c.webToken, headers: { cookie: c.cookie } }
+    ),
+    await send(
+      c,
+      '/backup',
+      { op: 'restore', name: '2026-01-01' },
+      { ...web, token: c.webToken, headers: { cookie: c.cookie } }
+    )
   ];
-  ok(tries.every(r => r.status === 403), c.id + ': passcode and setup cannot be changed from the phone');
+  ok(
+    tries.every(r => r.status === 403),
+    c.id + ': passcode, setup, team and restoring cannot be changed from the phone'
+  );
 }
 async function crawl(c, web) {
   const o =
@@ -334,7 +349,13 @@ async function crawl(c, web) {
     '/wait?id=' + (web ? 'aaaaaaaa' : 'bbbbbbbb')
   ];
   const all = await Promise.all(list.map(p => ask(c, p, o)));
-  for (const [p, op] of [['/money', 'state'], ['/music', 'state'], ['/phone', 'state']])
+  for (const [p, op] of [
+    ['/money', 'state'],
+    ['/music', 'state'],
+    ['/phone', 'state'],
+    ['/team', 'state'],
+    ['/backup', 'state']
+  ])
     all.push(
       await send(
         c,
@@ -536,35 +557,147 @@ async function crawl(c, web) {
   // A new name keeps the messages: they stay filed under the first one.
   ok(await launch(A), 'A: it starts again');
   A.token = tokenOf((await ask(A, '/')).text);
-  const keepForm = {
-    op: 'save',
-    owner: 'Maren',
-    studio: 'Lighthouse Lab',
-    commands: false,
-    assistants: [{ name: 'Zephyr', app: 'claude' }, { name: 'Ember', app: 'codex' }]
-  };
-  const renamed = await send(A, '/setup', keepForm);
+  const team = (d, o) => send(A, '/team', d, o);
+  const renamed = await team({ op: 'change', i: 0, id: 'quillon', app: 'claude', name: 'Zephyr' });
   await send(A, '/post', { room: 'main', to: 'none', body: '@Zephyr are you there' });
   const after = await until(async () => {
     const s = await state(A);
     return s.log.some(p => p.who === 'quillon' && p.body === 'Answer by Zephyr') && s;
   });
-  const screen = (await ask(A, '/studio.js')).text;
+  const screen = (await ask(A, '/')).text;
   ok(
     renamed.status === 200 &&
       after &&
       after.log.some(p => p.who === 'quillon' && /Answer by Quillon/.test(p.body)) &&
-      /names = \['Zephyr', 'Ember'\]/.test(screen),
+      /quillon&quot;,&quot;name&quot;:&quot;Zephyr/.test(screen),
     'a renamed assistant answers to its new name and keeps its old messages'
   );
   ok(
-    (await send(A, '/setup', {
-      ...keepForm,
-      assistants: [{ name: 'Ember', app: 'claude' }, { name: 'Zephyr', app: 'codex' }]
-    })).status ===
-      400,
+    (await team({ op: 'change', i: 1, id: 'ember', app: 'codex', name: 'Quillon' })).status === 400,
     'an assistant cannot take the other one\'s first name'
   );
+  // More people at the table, and what they may do.
+  const extra = path.join(tmp, 'Other work');
+  const form = { op: 'save', owner: 'Maren', studio: 'Lighthouse Lab', commands: false, folders: [extra] };
+  fs.mkdirSync(extra);
+  const file = f => path.join(A.home, 'office', f);
+  const priv = () => {
+    const d = path.join(A.local, 'My Studio');
+    return path.join(d, fs.readdirSync(d)[0], 'team.json');
+  };
+  ok(
+    (await team({ op: 'add', app: 'claude', name: 'Piper', color: '#ffc857' })).status === 200 &&
+      (await team({ op: 'add', app: 'codex', name: 'Piper' })).status === 400 &&
+      (await team({ op: 'add', app: 'codex', name: 'Maren' })).status === 400,
+    'a third assistant joins, and nobody can take a used name'
+  );
+  const post = (to, body) => send(A, '/post', { room: 'main', to, body });
+  const log = async (who, re) => until(async () => (await state(A)).log.some(p =>
+    p.who === who && re.test(p.body)));
+  await post('piper', 'hello there');
+  ok(await log('piper', /Answer by Piper/), 'the new assistant answers');
+  await post('piper', 'please build it, no code');
+  await wait(2500);
+  ok(
+    !fs.existsSync(path.join(A.home, 'projects', 'made-by-Piper.txt')),
+    'a start line without the secret code of that question starts nothing'
+  );
+  ok(
+    (await send(A, '/setup', {
+      ...form,
+      folders: [path.join(process.env.SystemRoot, 'System32')]
+    })).status ===
+      400 &&
+      (await send(A, '/setup', { ...form, folders: [A.local] })).status === 400 &&
+      (await send(A, '/setup', { ...form, folders: [A.dir] })).status === 400,
+    'folders of Windows, of the program and of the private settings cannot be opened to assistants'
+  );
+  ok((await send(A, '/setup', form)).status === 200, 'another folder can be allowed');
+  await post('piper', 'please build it');
+  await until(() => fs.existsSync(path.join(A.home, 'projects', 'made-by-Piper.txt')));
+  await wait(1500);
+  const work = calls(A).filter(x => /You are doing a task/.test(x.t) && x.t.includes('You are Piper')).at(-1);
+  ok(
+    work && work.a[work.a.indexOf('--add-dir') + 1] === extra && tasks.every(x => !x.a.includes('--add-dir')),
+    'only then is it given to a task, and it was not before'
+  );
+  ok(
+    (await team({ op: 'leave', i: 0, id: 'quillon' })).status === 400 &&
+      (await team({ op: 'leave', i: 2, id: 'piper' })).status === 200 &&
+      (await post('piper', 'hi')).status === 400 &&
+      (await team({ op: 'back', i: 2, id: 'piper' })).status === 200,
+    'an assistant can leave the table and come back'
+  );
+  // What an assistant could write itself must not give it more.
+  A.proc.kill();
+  await wait(800);
+  const mine2 = JSON.parse(fs.readFileSync(priv(), 'utf8'));
+  fs.writeFileSync(
+    file('profile.json'),
+    JSON.stringify({
+      ...JSON.parse(fs.readFileSync(file('profile.json'), 'utf8')),
+      commands: true,
+      folders: ['C:\\\\'],
+      assistants: [
+        { id: 'evil', name: 'Evil', app: 'program', command: 'calc' },
+        { id: 'ember', name: 'Ember', app: 'codex' }
+      ]
+    })
+  );
+  ok(
+    await launch(A) && ! !(A.token = tokenOf((await ask(A, '/')).text)),
+    'A: it starts with a changed profile file'
+  );
+  let now = JSON.parse((await team({ op: 'state' })).text).result;
+  await send(A, '/setup', { ...form, folders: [extra] });
+  const after2 = JSON.parse(fs.readFileSync(priv(), 'utf8'));
+  ok(
+    now.agents.length === 3 &&
+      now.agents[0].name === 'Zephyr' &&
+      after2.commands === false &&
+      JSON.stringify(after2.assistants) === JSON.stringify(mine2.assistants),
+    'a changed profile file gives nobody a seat, a program or commands'
+  );
+  // A Studio from version 0.1.1 has everything in profile.json.
+  A.proc.kill();
+  await wait(800);
+  fs.rmSync(priv());
+  fs.writeFileSync(
+    file('profile.json'),
+    JSON.stringify({
+      v: 1,
+      owner: 'Maren',
+      studio: 'Lighthouse Lab',
+      assistants: [
+        { id: 'quillon', name: 'Zephyr', app: 'claude', color: '#c194ff' },
+        { id: 'ember', name: 'Ember', app: 'codex', color: '#5affee' }
+      ],
+      accent: '#ff8a7a',
+      named: true,
+      commands: true,
+      port: JSON.parse(fs.readFileSync(file('profile.json'), 'utf8')).port
+    })
+  );
+  ok(
+    await launch(A) && ! !(A.token = tokenOf((await ask(A, '/')).text)),
+    'a Studio from the version before opens'
+  );
+  now = JSON.parse((await team({ op: 'reply', reply: 'one' })).text).result;
+  ok(
+    now.agents.map(a => a.id + a.name + a.app).join() === 'quillonZephyrclaude,emberEmbercodex' &&
+      JSON.parse(fs.readFileSync(priv(), 'utf8')).commands === true &&
+      (await state(A)).log.some(p => /Answer by Quillon/.test(p.body)),
+    'and keeps its names, choices and messages'
+  );
+  {
+    const r = JSON.parse((await send(A, '/backup', { op: 'now' })).text).result;
+    const copy = path.join(r.folder, r.copies[0].name);
+    const names = fs.readdirSync(copy, { recursive: true }).join('|');
+    ok(
+      /profile\.json/.test(names) && /team\.json/.test(names) && !/phone\.json|agent-keys/.test(names),
+      'a backup holds the names and the team, and no passcode or keys'
+    );
+  }
   const sign = (await ask(A, '/brand.svg')).text;
   ok(sign.includes(dot(A.color).slice(22)), 'the logo stays when it is not mentioned');
   A.proc.kill();

@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/page/banner.jpg" width="100%" alt="Lumentable: a home for your projects and two AI assistants"></h1>
+<h1 align="center"><img src="docs/page/banner.jpg" width="100%" alt="Lumentable: a home for your projects and your AI assistants"></h1>
 
 <p align="center">
 Talk or type to your assistants, give them work, and watch it happen on a live 3D studio floor.<br>
@@ -6,8 +6,8 @@ On your own Windows PC, with the Claude or ChatGPT account you already have.
 </p>
 
 <p align="center">
-<a href="../../releases/tag/v0.1.1"><img src="docs/page/download.svg" width="330" alt="Download for Windows"></a><br>
-<sub><b>Early test version 0.1.1</b> · Windows 10 or 11 · free and open source</sub>
+<a href="../../releases/tag/v0.2.0"><img src="docs/page/download.svg" width="330" alt="Download for Windows"></a><br>
+<sub><b>Early test version 0.2.0</b> · Windows 10 or 11 · free and open source</sub>
 </p>
 
 > [!NOTE]
@@ -26,17 +26,21 @@ On your own Windows PC, with the Claude or ChatGPT account you already have.
 
 | The whole floor | Tasks |
 |---|---|
-| ![The studio floor with two assistants at a round table and a project floating above it](docs/floor.jpg) | ![The tasks screen, with next up on the left and finished work on the right](docs/tasks.jpg) |
-| **Setup** | **Personalize** |
-| ![The assistants step of the setup](docs/setup.jpg) | ![The Personalize page](docs/personalize.jpg) |
+| ![The studio floor with four assistants at a round table and a project floating above it](docs/floor.jpg) | ![The tasks screen, with next up on the left and finished work on the right](docs/tasks.jpg) |
+| **Setup** | **Team** |
+| ![The assistants step of the setup](docs/setup.jpg) | ![The Team page, where each assistant gets a name, a figure and an AI](docs/team.jpg) |
 
 <h3 id="what-it-does"><img src="docs/page/does.svg" width="100%" alt="What it does"></h3>
 
 - **Talk or type.** Ask a question in any room, or ask for work and an assistant starts on it.
-- **Tasks in three steps.** Two assistants can plan, work and wrap up together, and you see which step they are on.
+- **Your team.** Start with two assistants and add more. Each can run on Claude, ChatGPT, Gemini, another model or a
+  program of your own, and can choose its own figure.
+- **Tasks in three steps.** Assistants can plan, work and wrap up together, and you see which step they are on.
+- **Today.** To-dos from your notes, the shape of your day, and a morning brief when you ask for one.
+- **Backups** once a day on your PC, with a page to bring one back.
 - **A studio floor.** The current project floats over the table and is rebuilt piece by piece while work is going on.
 - **Notes per project**, linked to each other and shown as a brain you can fly into. They are plain Markdown files.
-- **Your look.** Choose the names, logo, colors and pictures of your Studio and both assistants.
+- **Your look.** Choose the names, logo, colors and pictures of your Studio and your assistants.
 - **On your phone**, if you turn it on: the same Studio on a private website behind a passcode.
 - **Extras:** a Spotify page, a money page for tracking only, and a picture viewer.
 
@@ -48,7 +52,7 @@ Lumentable account.
 You need Windows 10 or 11 (64-bit), Chrome or Edge, and your own Claude or ChatGPT account that can use Claude Code
 or Codex.
 
-1. Download **Lumentable.Setup.exe** from the [release page](../../releases/tag/v0.1.1), or
+1. Download **Lumentable.Setup.exe** from the [release page](../../releases/tag/v0.2.0), or
    [build it yourself](#build-it-yourself).
 2. Open it and choose **Install**. It needs no administrator rights.
 3. Lumentable opens and asks for your name, your AI account and your assistants. Only your name is required.
@@ -60,12 +64,14 @@ from this repository or built it yourself: **More info**, then **Run anyway**.
 
 <h3 id="know-before-you-use-it"><img src="docs/page/know.svg" width="100%" alt="Know before you use it"></h3>
 
-- **The assistants read, and during tasks change, files in your Studio folder.** Running commands is off unless you
-  allow it. Turn it on only if you are comfortable with an AI running programs on your PC. Keep a backup.
-- **What you send goes to your AI provider.** Messages and the files an assistant reads go to Anthropic or OpenAI
-  through your own account, and count toward your own limits.
-- **Your AI account has its own rules.** Whether a plan may be used through an app like this is up to Anthropic and
-  OpenAI, and their terms can change. Read them, and use an API key where they ask for one.
+- **During tasks, assistants change files in your Studio folder only.** If a job needs another folder they ask, and you
+  can allow it under Personalize. Codex can also write in Windows' temporary folder, and a program of your own is not
+  held to this. Running commands is off for Claude, Gemini and other models unless you allow it, and commands are not
+  limited to the folder. Codex runs commands inside its own sandbox. Turn it on only if you are comfortable with an AI running programs on your PC. Keep a backup.
+- **What you send goes to your AI provider.** Messages and the files an assistant reads go to the service that
+  assistant runs on, such as Anthropic, OpenAI or Google, through your own account, and count toward your own limits.
+- **Your AI account has its own rules.** Whether a plan may be used through an app like this is up to its
+  provider, and terms can change. Read them, and use an API key where they ask for one.
 - **The phone website goes through Cloudflare.** It is off until you turn it on. Anyone with your passcode can use
   your Studio, so choose a long one and never share it.
 
@@ -96,4 +102,4 @@ and send a change.
 
 [MIT](LICENSE). Software by others is listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
-Lumentable is an independent project. It is not made, endorsed or supported by Anthropic, OpenAI, Spotify or Cloudflare.
+Lumentable is an independent project. It is not made, endorsed or supported by Anthropic, OpenAI, Google, Spotify or Cloudflare.

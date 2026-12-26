@@ -53,6 +53,7 @@ module.exports = function (home, port, changed = () => {}, { exe, later = 5000, 
   let note = '';
   let timer = null;
   let tries = 0;
+  let odd = 0;
   let closed = false;
   let target = port;
   const keep = () => write(file, save);
@@ -204,12 +205,14 @@ module.exports = function (home, port, changed = () => {}, { exe, later = 5000, 
     if (child !== me) return;
     if (ok === true) {
       open = true;
-      tries = 0;
+      tries = odd = 0;
       note = '';
       return changed();
     }
+    // A fixed address that did not check out is tried again by itself: after 1 minute, then 2, 4, 8 and every 15.
     if (ok === false) {
       stop();
+      if (save.fixed) timer = setTimeout(start, Math.min(180, 12 * 2 ** odd++) * later);
       return say('route');
     }
     if (n < 40) return setTimeout(() => check(me, n + 1, gone), Math.min(3000, later));

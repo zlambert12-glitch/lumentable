@@ -84,6 +84,7 @@
   top:0;
   pointer-events:none;
   white-space:nowrap;
+  padding:10px;
   font:600 12px 'Segoe UI',sans-serif;
   color:#eaf6ff;
   text-shadow:0 1px 5px #000,0 0 12px #000;
@@ -218,6 +219,8 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
   let nodes = [];
   let edges = [];
   let regions = [];
+  let tall = false;
+  let grown = 1; // the brain's size: it follows how much the notes hold, and has no upper end
   let region = {};
   let fill = [];
   let sparkAt = [];
@@ -240,11 +243,13 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
       1 + .05 * Math.sin(dx * 9 + dz * 5) * Math.sin(dz * 8 - dy * 6) + .03 * Math.sin(dy * 13 + dx * 4);
     const r = fold * (depth == null ? 1 : depth);
     return new T.Vector3(
-      lobe * (.55 + Math.abs(dx) * 5.6 * r),
-      (dy < 0 ? dy * 4.1 : dy * 5.6) * r + .6,
-      dz * 8.2 * r * (1 - .12 * Math.max(0, dy))
+      lobe * (.55 + Math.abs(dx) * 5.6 * r) * grown,
+      ((dy < 0 ? dy * 4.1 : dy * 5.6) * r + .6) * grown,
+      dz * 8.2 * r * (1 - .12 * Math.max(0, dy)) * grown
     );
   }
+  // It visibly takes up more room first. Once it fills the view, the camera steps back as it goes on growing.
+  const stand = () => Math.max(1, grown / 1.3);
   function glow() {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
@@ -261,7 +266,8 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
   function setup() {
     renderer = new T.WebGLRenderer({ canvas, antialias: true });
     renderer.setClearColor(0x070c1c, 1);
-    renderer.setPixelRatio(Math.min(2.5, Math.max(1.5, devicePixelRatio || 1)));
+    const pocket = matchMedia("(max-width:760px),(max-height:520px) and (pointer:coarse)").matches; // a phone saves battery
+    renderer.setPixelRatio(Math.min(pocket ? 1.75 : 2.5, Math.max(1.5, devicePixelRatio || 1)));
     scene = new T.Scene();
     cam = new T.PerspectiveCamera(42, 1, .1, 500);
     glowTex = glow();
@@ -331,6 +337,12 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
     renderer.setSize(el.clientWidth, el.clientHeight, false);
     cam.aspect = el.clientWidth / el.clientHeight;
     cam.updateProjectionMatrix();
+    if (regions.length && tall !== el.clientWidth < el.clientHeight * .8) { // the phone was turned
+      const f = focus;
+      build();
+      laid = -1;
+      go(region[f] ? f : -1);
+    }
   }
   function clear() {
     for (const o of group) {
@@ -355,9 +367,19 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
     fill = [];
     let seed = 11;
     const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    tall = el.clientWidth < el.clientHeight * .8;
     // One region per project, spread over the two lobes front to back.
-    const live = rooms.map((_, r) => r).filter(r => typeof visibleRoom !== "function" || visibleRoom(r));
+    const live =
+      typeof roomGroups === "function"
+        ? roomGroups().flatMap(([, l]) => l) // rooms of one group lie next to each other
+        : rooms.map((_, r) => r).filter(r => visibleRoom(r));
     const n = live.length;
+    const wide = Math.ceil(Math.sqrt(n * 2.2));
+    const kept = notes.filter(m => visibleRoom(m.r));
+    const known =
+      kept.reduce((s, m) => s + 1 + Math.min(3, m.text.length / 2500), 0) +
+        tickets.filter(t => t.s === "Done").length / 2;
+    grown = 1 + .15 * Math.log2(1 + known / 24);
     live.forEach((r, slot) => {
       const name = rooms[r];
       const lobe = slot % 2 ? 1 : -1;
@@ -365,7 +387,13 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
       const rows = Math.ceil(n / 2);
       const z = rows > 1 ? .72 - 1.44 * row / (rows - 1) : 0;
       const y = .42 + .25 * Math.cos(row * 2.1);
-      const d = new T.Vector3(.62, y, z).normalize();
+      const side = (row * .618034 + .31) % 1 * 2 - 1; // with many rooms they spread over the whole surface
+      const up = .93 - 1.25 * (row + .5) / rows;
+      const flat2 = Math.sqrt(1 - up * up);
+      const d =
+        n > 14
+          ? new T.Vector3(Math.cos(side * 1.45) * flat2, up, Math.sin(side * 1.45) * flat2)
+          : new T.Vector3(.62, y, z).normalize();
       const at = surface(d.x, d.y, d.z, lobe);
       regions.push(
         region[r] = {
@@ -376,13 +404,26 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
           out: at.clone().multiplyScalar(2.15).add(new T.Vector3(0, 1.5, 0)),
           k: 0,
           want: 0,
-          m: new T.Vector3(
-            Math.sin(slot / n * 6.2832) * (n > 1 ? 22 : 0),
-            Math.cos(slot / n * 6.2832) * (n > 1 ? 12.4 : 0),
-            0
-          ),
+          m:
+            tall // two staggered columns, so names have room on a narrow screen
+              ? new T.Vector3(
+                n > 1 ? lobe * 5.6 : 0,
+                (rows / 2 - row - .5) * 8.8 + (lobe < 0 ? 1.6 : -1.6),
+                0
+              )
+              : n > 14
+              ? new T.Vector3(
+                (slot % wide - (Math.min(wide, n) - 1) / 2) * 8.4,
+                (Math.ceil(n / wide) / 2 - Math.floor(slot / wide) - .5) * 8.6,
+                0
+              )
+              : new T.Vector3(
+                Math.sin(slot / n * 6.2832) * (n > 1 ? 22 : 0),
+                Math.cos(slot / n * 6.2832) * (n > 1 ? 12.4 : 0),
+                0
+              ),
           mr:
-            2.05 +
+            (tall ? 1.35 : 2.05) +
               Math.min(
                 1.25,
                 .13 *
@@ -406,7 +447,7 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
     };
 
     // The brain itself: fine points on both lobes, each coloured by the region it belongs to.
-    const count = 3400;
+    const count = Math.round(Math.min(el.clientWidth < 760 ? 4600 : 7600, 3400 + known * 18)); // denser as it grows
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
     const base = new T.Color(0x6f9fd8);
@@ -418,10 +459,14 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
       const p =
         i < count - 260
           ? surface(d.x, d.y, d.z, i % 2 ? 1 : -1, .96 + rnd() * .06)
-          : new T.Vector3((rnd() - .5) * 5.4 * s, -3.6 + u * 1.5, -6.2 + s * Math.sin(a) * 1.7); // the small lobe at the back
+          : new T.Vector3(
+            (rnd() - .5) * 5.4 * s,
+            -3.6 + u * 1.5,
+            -6.2 + s * Math.sin(a) * 1.7
+          ).multiplyScalar(grown); // the small lobe at the back
       const r = nearest(p);
       const g = region[r];
-      const near = Math.max(0, 1 - g.at.distanceTo(p) / 7.5);
+      const near = Math.max(0, 1 - g.at.distanceTo(p) / (7.5 * grown));
       const c = base.clone().lerp(g.color, .35 + .65 * near);
       p.toArray(pos, i * 3);
       c.toArray(col, i * 3);
@@ -457,9 +502,10 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
     const lp = [];
     const lc = [];
     folds = [];
+    const bands = 15 + Math.min(15, Math.floor(known / 30));
     for (const lobe of [-1, 1])
-      for (let k = 0; k < 15; k++) {
-        const lat0 = -.95 + k * .17;
+      for (let k = 0; k < bands; k++) {
+        const lat0 = -.95 + k * 2.55 / bands;
         const p1 = rnd() * 6.28;
         const p2 = rnd() * 6.28;
         let prev = null;
@@ -476,7 +522,7 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
           const r = nearest(p);
           if (prev) {
             const g = region[r];
-            const near = Math.max(0, 1 - g.at.distanceTo(p) / 7.5);
+            const near = Math.max(0, 1 - g.at.distanceTo(p) / (7.5 * grown));
             lp.push(prev.x, prev.y, prev.z, p.x, p.y, p.z);
             lc.push(0, 0, 0, 0, 0, 0);
             folds.push({ r, c: base.clone().lerp(g.color, .35 + .65 * near) });
@@ -484,6 +530,25 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
           prev = p;
         }
       }
+    // Every note grows a shoot of its own out of its region, longer the more it says. New ones are still bright.
+    for (const m of kept.slice(-900)) {
+      const g = region[m.r];
+      const dir = g.at.clone().normalize();
+      const p = g.at.clone().add(
+        new T.Vector3((rnd() - .5) * 4.6, (rnd() - .5) * 2.6, (rnd() - .5) * 4.6).multiplyScalar(grown * .8)
+      );
+      const age = (Date.now() - Date.parse(m.time)) / 864e5;
+      const c = g.color.clone().lerp(new T.Color("#ffffff"), age < 7 ? .55 : .1);
+      const long = .07 + Math.min(.2, m.text.length / 16000);
+      const bend = new T.Vector3((rnd() - .5) * .5, (rnd() - .2) * .5, (rnd() - .5) * .5);
+      for (let i = 0; i < 12; i++) {
+        const a = p.clone();
+        p.add(dir.clone().addScaledVector(bend, i / 5).normalize().multiplyScalar(long * grown));
+        lp.push(a.x, a.y, a.z, p.x, p.y, p.z);
+        lc.push(0, 0, 0, 0, 0, 0);
+        folds.push({ r: m.r, c });
+      }
+    }
     const mg = new T.BufferGeometry();
     mg.setAttribute("position", new T.Float32BufferAttribute(lp, 3));
     mg.setAttribute("color", new T.Float32BufferAttribute(lc, 3));
@@ -548,6 +613,7 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
       b: g.out.clone(),
       m: g.m.clone()
     }));
+    const markOf = Object.fromEntries(regions.map((g, k) => [g.r, mark[k].i])); // by room, whatever order they stand in
     const inside = [];
     const member = (o, r, idx, total) => {
       const g = region[r];
@@ -584,7 +650,7 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
           idx,
           total
         );
-        edges.push({ a: mark[r].i, b: inside[k].i, kind: "branch" });
+        edges.push({ a: markOf[r], b: inside[k].i, kind: "branch" });
       });
       jobs.forEach(([t, k], idx) => {
         const o = member(
@@ -593,7 +659,7 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
           mine.length + idx,
           total
         );
-        edges.push({ a: mark[r].i, b: o.i, kind: "branch" });
+        edges.push({ a: markOf[r], b: o.i, kind: "branch" });
       });
     });
     notes.forEach((m, k) => {
@@ -706,15 +772,34 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
       spin = false;
       Object.assign(want, {
         tx: g ? g.m.x : 0,
-        ty: g ? g.m.y - .5 : -.7,
+        ty:
+          g
+            ? g.m.y - .5
+            : tall
+            ? Math.max(0, regions.length / 2 - 6) * 4.4 + (regions.length > 12 ? 2.6 : 1)
+            : -.7,
         tz: 0,
-        dist: g ? 12.5 : 46 * Math.max(1, 1.75 / (cam ? cam.aspect : 1.75)),
+        dist:
+          g
+            ? 12.5
+            : tall
+            ? Math.max(
+              44,
+              Math.min(6, Math.ceil(regions.length / 2)) * 10.2
+            ) // six rows fit; drag to see the rest
+            : regions.length > 14
+            ? Math.max(
+              46,
+              Math.ceil(regions.length / Math.ceil(Math.sqrt(regions.length * 2.2))) * 8.6 * 1.55
+            ) *
+              Math.max(1, 1.75 / (cam ? cam.aspect : 1.75))
+            : 46 * Math.max(1, 1.75 / (cam ? cam.aspect : 1.75)),
         tilt: 0,
         yaw: t
       });
       return crumb();
     }
-    if (r < 0) Object.assign(want, { tx: 0, ty: 0, tz: 0, dist: far, tilt: .2 });
+    if (r < 0) Object.assign(want, { tx: 0, ty: 0, tz: 0, dist: far * stand(), tilt: .2 });
     else {
       const g = region[r];
       let yaw = Math.atan2(g.out.x, g.out.z) + .25;
@@ -811,6 +896,42 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
     }
   });
 
+  // Names stay inside the screen and never lie over each other: the nearest one wins, the others step down or fade.
+  function label() {
+    const W = el.clientWidth;
+    const set = [];
+    const list = nodes.filter(o => o.a2 > 0).sort((a, b) =>
+      (b.kind === "project") - (a.kind === "project") ||
+        Math.round(b.a2 * 4) - Math.round(a.a2 * 4) ||
+        a.i - b.i);
+    for (const o of nodes) if (!(o.a2 > 0) && o.seen !== 0) o.tag.style.opacity = o.seen = 0;
+    for (const o of list) {
+      if (!o.tw || o.tfor !== W) {
+        o.tw = o.tag.offsetWidth;
+        o.th = o.tag.offsetHeight;
+        o.tfor = W;
+      }
+      const half = o.tw / 2;
+      const x =
+        o.kind === "project" && !(focus >= 0 && !map)
+          ? Math.max(half - 4, Math.min(W - half + 4, o.tx))
+          : o.tx;
+      const hit = y => set.some(s =>
+        Math.abs(s.x - x) < s.w + half - 16 && y < s.y + s.h - 14 && s.y < y + o.th - 14);
+      let y = o.ty;
+      if (o.a2 > .3 && hit(y)) y = [y + 16, y - 16, y + 28].find(t => !hit(t)) ?? NaN;
+      else if (o.a2 <= .3 && hit(y)) y = NaN;
+      const free = !Number.isNaN(y);
+      if (free && o.a2 > .3) set.push({ x, y, w: half, h: o.th });
+      o.fade = (o.fade ?? 0) + ((free ? 1 : 0) - (o.fade ?? 0)) * .12;
+      if (!free) y = o.ty;
+      o.off = (o.off ?? y - o.ty) + (y - o.ty - (o.off ?? y - o.ty)) * .12;
+      o.seen = o.a2 * o.fade;
+      o.tag.style.opacity = o.seen.toFixed(2);
+      o.tag.style.transform =
+        "translate(-50%,0) translate(" + x.toFixed(1) + "px," + (o.ty + o.off - 10).toFixed(1) + "px)";
+    }
+  }
   const v = new T.Vector3();
   const c = new T.Color();
   // Draw one frame, dt seconds after the last.
@@ -909,6 +1030,10 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
         o.aura.scale.set(h, h, 1);
         o.aura.material.opacity = .2 * o.vis * (1 - .55 * F);
       }
+      if (o.kind === "core" && (tall || regions.length > 14)) { // no spokes there, so no hub either
+        o.sprite.material.opacity *= 1 - F;
+        o.aura.material.opacity *= 1 - F;
+      }
       v.copy(o.pos).project(cam);
       const far = cam.position.distanceTo(o.pos);
       const on = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
@@ -946,20 +1071,18 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
         o.sprite.material.opacity = o.vis * (.35 + .65 * front);
         o.aura.material.opacity = .2 * o.vis * front;
       }
-      o.tag.style.opacity = a.toFixed(2);
-      if (a > 0)
-        o.tag.style.transform =
-          "translate(-50%,0) translate(" +
-            ((v.x + 1) * .5 * el.clientWidth).toFixed(1) +
-            "px," +
-            ((1 - v.y) * .5 * el.clientHeight +
-              (o.kind === "project"
-                ? o.r * 420 * (1 - F) + region[o.ref].mr * 1.31 * el.clientHeight * F
-                : o.r * 420) /
-                far +
-              10).toFixed(1) +
-            "px)";
+      o.a2 = a;
+      if (a > 0) {
+        o.tx = (v.x + 1) * .5 * el.clientWidth;
+        o.ty = ((1 - v.y) * .5 * el.clientHeight +
+          (o.kind === "project"
+            ? o.r * 420 * (1 - F) + region[o.ref].mr * 1.31 * el.clientHeight * F
+            : o.r * 420) /
+            far +
+          10);
+      }
     }
+    label();
     const lp = lines.geometry.getAttribute("position");
     const lc = lines.geometry.getAttribute("color");
     const sp = sparks.geometry.getAttribute("position");
@@ -968,7 +1091,7 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
       const b = nodes[e.b];
       const w =
         e.kind === "trunk"
-          ? .28 * (1 - .6 * ease(any)) * Math.max(.25, b.vis)
+          ? .28 * (1 - .6 * ease(any)) * Math.max(.25, b.vis) * (tall || regions.length > 14 ? 1 - F : 1)
           : Math.min(a.vis, b.vis) * (e.kind === "link" ? .9 : .42);
       a.pos.toArray(lp.array, i * 6);
       b.pos.toArray(lp.array, i * 6 + 3);
@@ -991,6 +1114,14 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
       lastT = 0;
       return;
     }
+    // Full speed only while something moves on purpose. The slow turning in between looks the same at half the work.
+    const moving =
+      drag ||
+        Math.abs(want.dist - view.dist) > .6 ||
+        flat > 0 && flat < 1 ||
+        lively > .3 ||
+        regions.some(g => g.k !== g.want);
+    if (lastT && t - lastT < (moving ? 15 : 31)) return;
     const dt = lastT ? Math.min(.05, (t - lastT) / 1000) : .016;
     lastT = t;
     step(dt);
@@ -1039,7 +1170,7 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
       g.want = 0;
     }
     Object.assign(view, { yaw: .2, tilt: .35, dist: 58, tx: 0, ty: 0, tz: 0 });
-    Object.assign(want, { yaw: .55, tilt: .2, dist: far, tx: 0, ty: 0, tz: 0 });
+    Object.assign(want, { yaw: .55, tilt: .2, dist: far * stand(), tx: 0, ty: 0, tz: 0 });
     spin = true;
     crumb();
     requestAnimationFrame(() => el.classList.add("in"));
@@ -1139,6 +1270,9 @@ body.brain-dock.brain-full>#brain .card { margin-right:16px }
     open: go,
     step,
     on: null,
+    get grown() {
+      return grown;
+    },
     distance: d => {
       far = d;
     },

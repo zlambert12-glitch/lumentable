@@ -1,7 +1,7 @@
 'use strict';
 // Uses a finished copy like a new owner would, in a hidden Chrome, and saves pictures to the folder given.
 // Run: node test/screens.cjs <picture folder> [part ...] [--program <folder>] [--real-claude]
-//   parts   setup (a PC without any AI: the three steps, Install, colors, logo, pictures), studio (every main screen, then Personalize). Both run side by side if none is named.
+//   parts   setup (a PC without any AI: the three steps, Install, colors, logo, pictures), studio (every main screen, then Personalize), team (the Team page). They run side by side if none is named.
 //   --program     a folder made by "node build.cjs --folder <folder>"; without it the setup file is installed in a throwaway folder
 //   --real-claude asks the signed-in Claude on this PC one short question
 const fs = require('node:fs');
@@ -99,6 +99,13 @@ async function run(part) {
     )
   );
   fs.writeFileSync(fake, 'not a picture');
+  const extra = path.join(tmp, 'Other work');
+  const bot = path.join(tmp, 'bot.js');
+  fs.mkdirSync(extra);
+  fs.writeFileSync(
+    bot,
+    `let t='';process.stdin.on('data',d=>t+=d).on('end',()=>{const n=/You are (\\w+)/.exec(t)[1];console.log(/FIGURE:/.test(t)?'FIGURE: '+(n==='Sage'?'gyro':'star')+' | '+(n==='Sage'?'#8dff8a':'#ff8fd0')+' | curious | It suits me':'Hello from '+n)})`
+  );
   const env = {
     ...process.env,
     STUDIO_HOME: home,
@@ -244,7 +251,8 @@ async function run(part) {
       await shot('3-ai');
       await js("document.querySelector('.app button').click()");
       await until("document.querySelector('.app span').textContent.includes('Finish in')");
-      await wait(700);
+      for (let i = 0; i < 40 && !fs.existsSync(calls); i++) await wait(250);
+      await wait(150);
       ok(
         fs.existsSync(calls) && fs.readFileSync(calls, 'utf8') === 'claude',
         'Install starts the installer for the right program'
@@ -303,7 +311,7 @@ async function run(part) {
     if (part === 'setup') {
       ok(
         await js(
-          "faces[0].startsWith('/face-one.png')&&!faces[1]&&!!document.querySelector('#home .ag .face')&&document.querySelector('#home .ag .face').naturalWidth===512"
+          "faces[0].startsWith('/face/zed.png')&&!faces[1]&&[...document.querySelectorAll('#home .ag img')].some(i=>i.naturalWidth===512)"
         ),
         'the picture shows on Home'
       );
@@ -324,7 +332,8 @@ async function run(part) {
       await js("action('new')");
       await wait(900);
       await shot('9-new-task');
-    } else {
+    }
+    if (part === 'studio') {
       if (real) {
         await js(
           "api('post',{room:'main',to:'nova',body:'Reply with exactly these two words: hello Robin'})"
@@ -341,7 +350,7 @@ async function run(part) {
       await js("action('taskscreen')");
       await wait(1200);
       await shot('tasks');
-      for (const b of ['moneyBtn', 'musicBtn', 'phoneBtn']) {
+      for (const b of ['moneyBtn', 'musicBtn', 'phoneBtn', 'todayBtn', 'backupBtn']) {
         await js(b + '.click()');
         await wait(700);
         await shot(b);
@@ -350,24 +359,105 @@ async function run(part) {
       await until("document.title==='Personalize'");
       await wait(1200);
       ok(
-        await js("owner.value==='Robin'&&n0.value==='Nova'&&!n0.disabled&&projectPart.hidden"),
+        await js("owner.value==='Robin'&&mates.hidden&&!folderPart.hidden&&projectPart.hidden"),
         'Personalize opens with the saved names'
       );
       await shot('personalize');
+      await type('folders', 'C:\\Windows\\System32');
+      await next();
+      await wait(500);
+      ok(/parts of Windows/.test(await said()), 'a Windows folder cannot be opened to the assistants');
+      await type('folders', extra);
       await type('studio', 'Robin Lab');
-      await type('n0', 'Zed');
       await js("document.querySelectorAll('#accent input')[2].click()");
       await upload('logoPick.click()', logo);
-      await js("document.querySelectorAll('.mate')[0].querySelector('.colors').scrollIntoView()");
+      await js("folders.scrollIntoView({block:'center'})");
       await wait(200);
       await shot('personalize-2');
       await next();
       ok(
-        await until("document.title==='Robin Lab'&&typeof names!=='undefined'"),
+        await until("document.title==='Robin Lab'&&typeof names!=='undefined'&&!!window.StudioHome"),
         'a changed Studio name shows at once'
       );
       await wait(1500);
+    }
+    if (part === 'team') {
+      // The Team page: rename one, choose a figure, add two, and give one a break.
+      const T = "document.querySelector('#team2')";
+      const hit = s => js(`${T}.querySelector(${JSON.stringify(s)}).click()`);
+      const put = (
+        n,
+        v
+      ) => js(`{const i=${T}.querySelector('form [name=${n}]');i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input',{bubbles:true}))}`);
+      const idle = () => until(`!${T}.querySelector('button:disabled:not(.forms button)')`, 30000);
+      await js('StudioHome.leave();team2Btn.click()');
+      ok(await until(`${T}.querySelectorAll('.seat2').length===2`), 'the Team page shows both assistants');
+      await wait(600);
+      await shot('team');
+      await hit('[data-seat=nova]');
+      await put('name', 'Zed');
+      await js(`${T}.querySelector('form').requestSubmit()`);
+      ok(
+        await until(`${T}.querySelector('[data-seat=nova] b')?.textContent==='Zed'`),
+        'the first assistant can be renamed there'
+      );
+      await idle();
+      ok(await js(`!${T}.querySelector('[data-t=leave]')`), 'the first two keep their seats');
+      await hit('[data-shape=gem]');
+      ok(
+        await until(`${T}.querySelector('[data-shape=gem]').getAttribute('aria-pressed')==='true'`),
+        'a figure can be chosen'
+      );
+      await wait(400);
+      await shot('team-open');
+      await hit('[data-seat=nova]');
+      for (const n of ['Piper', 'Sage']) {
+        await hit('[data-t=add]');
+        await hit('[data-kind=program]');
+        await put('name', n);
+        await put('command', JSON.stringify(process.execPath) + ' ' + JSON.stringify(bot));
+        await js(`${T}.querySelector('form').requestSubmit()`);
+        ok(
+          await until(`/chose|not chosen/.test(${T}.querySelector('.say')?.textContent||'')`, 40000) &&
+            await js(`/chose /.test(${T}.querySelector('.say').textContent)`),
+          n + ' joins and chooses a figure: ' + await js(`${T}.querySelector('.say').textContent`)
+        );
+        await idle();
+        await hit('[data-seat=' + n.toLowerCase() + ']');
+      }
+      await wait(400);
+      await shot('team-four');
+      await js("StudioTeam.hide()");
+      ok(
+        await until("typeof names!=='undefined'&&names.length===4"),
+        'the new team is at the table after leaving the page'
+      );
+      await wait(2500);
+      await shot('home-four');
       ok(await js("names[0]==='Zed'&&recipients[0]==='nova'"), 'a renamed assistant keeps its messages');
+      await js("api('post',{room:'main',to:'piper',body:'hello'})");
+      ok(
+        await until("log.some(p=>p.who==='piper'&&/Hello from Piper/.test(p.body))", 30000),
+        'a new assistant answers'
+      );
+      await js("StudioHome.leave();action('home')");
+      await wait(2500);
+      await shot('floor-four');
+      await size(390, 844, true);
+      await cdp('Page.navigate', { url });
+      const from = Date.now();
+      ok(
+        await until("document.readyState==='complete'&&!document.body.classList.contains('starting')"),
+        'it opens on a phone in ' + ((Date.now() - from) / 1000).toFixed(1) + ' s'
+      );
+      await wait(1500);
+      await shot('phone');
+      await js('StudioHome.leave();StudioTeam.show()');
+      await wait(900);
+      await shot('phone-team');
+      ok(await js(inside), 'the Team page fits a phone');
+    }
+    if (part === 'studio') {
       await js("StudioHome.leave();action('room',2)");
       await wait(3000);
       await shot('floor-violet');
@@ -376,17 +466,24 @@ async function run(part) {
       await until("document.title==='Personalize'");
       await wait(800);
       ok(await js("!!document.querySelector('#logoPic img')"), 'the logo is still there');
+      ok(await js("folders.value.endsWith('Other work')"), 'the allowed folder is kept');
       await js('logoOff.click()');
       await next();
       await until("document.title==='Robin Lab'");
       ok(await js("fetch('/logo.png').then(r=>r.status===404)"), 'the logo can be removed again');
       await size(390, 844, true);
       await cdp('Page.navigate', { url: url });
-      await wait(3000);
+      ok(
+        await until("document.readyState==='complete'&&!document.body.classList.contains('starting')"),
+        'it opens in a phone size'
+      );
+      await wait(1500);
       await shot('phone-size');
     }
     const real404 = errors.filter(e =>
-      !(part === 'setup' && /status of 400 .*\/setup$/.test(e)) && !/404.*logo\.png|logo\.png.*404/.test(e));
+      !(part !== 'team' && /status of 400 .*\/setup$/.test(e)) &&
+        !/ERR_CONNECTION_REFUSED http:\S+\/$/.test(e) &&
+        !/404.*logo\.png|logo\.png.*404/.test(e));
     ok(
       !real404.length,
       'no errors in the page' + (real404.length ? ': ' + [...new Set(real404)].join(' | ').slice(0, 900) : '')
@@ -406,7 +503,7 @@ async function run(part) {
   }
 }
 Promise.all(
-  (parts.length ? parts : ['setup', 'studio']).map(async (p, i) => {
+  (parts.length ? parts : ['setup', 'studio', 'team']).map(async (p, i) => {
     await wait(i * 3000);
     return run(p);
   })

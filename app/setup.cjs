@@ -13,14 +13,28 @@ const CSP = "default-src 'none'; frame-ancestors 'none'; script-src 'self'; styl
 const page = (token, p) => fs
   .readFileSync(path.join(__dirname, 'setup.html'), 'utf8')
   .replace('SETUP_TOKEN', token)
-  .replace('SETUP_PROFILE', attr(JSON.stringify(p ? { ...p, has: profile.has() } : null)));
+  .replace(
+    'SETUP_PROFILE',
+    attr(
+      JSON.stringify(
+        p
+          ? {
+            ...p,
+            has: profile.has(),
+            faces: JSON.parse(profile.team(p)).slice(0, 2).map(a => a.face || '')
+          }
+          : null
+      )
+    )
+  );
 async function request(d, now) {
   if (d.op === 'check') return ai.check();
   if (d.op === 'signin') return ai.signIn(d.app);
   if (d.op === 'install') return ai.install(d.app);
   if (d.op === 'save' && now) {
-    const p = profile.clean(d, now);
-    const put = profile.pictures(d.pictures);
+    const { owner, studio, accent, named, commands, folders } = d;
+    const p = profile.clean({ ...now, owner, studio, accent, named, commands, folders }, now);
+    const put = profile.pictures({ logo: (d.pictures || {}).logo }); // the team has its own page
     put();
     profile.keep(p);
     return p;
@@ -99,7 +113,7 @@ async function first(onReady) {
         if (busy) return send(409, { error: 'Already saving.' });
         busy = true;
         try {
-          const p = profile.clean({ ...d, port }, null);
+          const p = profile.clean({ ...d, port, folders: [], reply: 'one' }, null);
           const names = profile.projectNames(d.projects);
           const code = typeof d.passcode === 'string' ? d.passcode : '';
           const put = profile.pictures(d.pictures);

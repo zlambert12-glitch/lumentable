@@ -4,7 +4,7 @@
   "use strict";
   if (typeof api !== "function" || typeof action !== "function" || typeof popup !== "function") return;
   const V = window.OfficeVoice;
-  const who = { aideone: "AideOne", aidetwo: "AideTwo", owner: "OwnerName" };
+  const who = Object.fromEntries([["owner", "OwnerName"], ...crewList.map(a => [a.id, a.name])]);
   const readList = () => {
     try {
       const l = JSON.parse(document.querySelector("meta[name=studio-projects]").content);
@@ -133,6 +133,17 @@
   border:1px solid #30405a;
   border-radius:8px
 }
+#wsProjects input[name=group] {
+  flex:0 1 130px!important;
+  min-width:0;
+  width:130px;
+  background:none;
+  border:0;
+  border-bottom:1px solid #43e8ff2e;
+  border-radius:0;
+  color:#a9c0d8;
+  padding:7px 4px
+}
 #wsProjects .count { font-size:12px; color:#92a8c4; white-space:nowrap }
 .ws .say { min-height:20px; font-size:13px; color:#ffca8a; margin:8px 0 0 }
 .ws p { color:#a4b7d0; font-size:13px }
@@ -167,7 +178,7 @@
   // ---- What can be found ----
   const command = id => () => action(id);
   const actions = [
-    ["Give both a task", "command bar team", () => toBar("")],
+    ["Give the team a task", "command bar team", () => toBar("")],
     ["New task card", "create add queue", command("new")],
     ["New note", "create add write", () => action("addnote", current())],
     ["Open Messages", "chat office talk", command("chat")],
@@ -188,12 +199,8 @@
   function toggleReplies() {
     if (!V || !V.supported.speak) return tell("This browser cannot speak.");
     const on = V.replies(!V.replies());
-    tell(
-      on
-        ? "Spoken replies are on. New messages from AideOne and AideTwo are read aloud."
-        : "Spoken replies are off."
-    );
-    if (on) V.speak("aidetwo", "Spoken replies are on.");
+    tell(on ? "Spoken replies are on. New messages are read aloud." : "Spoken replies are off.");
+    if (on) V.speak(crewList[0].id, "Spoken replies are on.");
   }
   function toBar(text) {
     const box = document.querySelector("#cmd input");
@@ -304,13 +311,20 @@
       )
       .concat(log.map(message))
       .concat(
-        (files || []).flatMap((l, r) => (l || []).map(name => entry("File", r +
-          "/" +
-          name, name, "", rooms[r] || "", 0, tone(r), () => {
-          const k = files[r] ? files[r].indexOf(name) : -1;
-          if (k < 0) gone();
-          else action("file", 0, { dataset: { i: r + "-" + k }, closest: () => null });
-        })))
+        (files || []).flatMap((l, r) => (l || []).map(name => entry(
+          "File",
+          r + "/" + name,
+          name,
+          "",
+          rooms[r] || "",
+          0,
+          tone(r),
+          () => {
+            const k = files[r] ? files[r].indexOf(name) : -1;
+            if (k < 0) gone();
+            else action("file", 0, { dataset: { i: r + "-" + k }, closest: () => null });
+          }
+        )))
       );
     return index;
   }
@@ -427,7 +441,7 @@
       entry(
         "Action",
         "+task",
-        "Give both this task: " + q,
+        "Give the team this task: " + q,
         "",
         "Opens in the command bar",
         0,
@@ -667,6 +681,13 @@
         '"><input name=name maxlength=40 required autocomplete=off aria-label="Project name" value="' +
         esc(p.name) +
         '">' +
+        (i
+          ? '<input name=group maxlength=30 autocomplete=off list=wsGroups aria-label="Group for ' +
+            esc(p.name) +
+            '" placeholder="Group" value="' +
+            esc(p.group || "") +
+            '">'
+          : "") +
         "<span class=count>" +
         n +
         (n === 1 ? " note" : " notes") +
@@ -690,15 +711,22 @@
       '<div class=top><b>Projects</b><button type=button class=btn data-done>' +
         (changed ? "Done" : "Close") +
         "</button></div><div class=body>" +
-        "<h3>Add a project</h3><form data-add><input name=name maxlength=40 required autocomplete=off aria-label=\"New project name\" placeholder=\"Project name\"><button class=\"btn main\">Add project</button></form><div class=say role=status>" +
+        "<h3>Add a project</h3><form data-add><input name=name maxlength=40 required autocomplete=off aria-label=\"New project name\" placeholder=\"Project name\"><input name=group maxlength=30 autocomplete=off list=wsGroups aria-label=\"Group\" placeholder=\"Group, if you like\"><button class=\"btn main\">Add project</button></form><div class=say role=status>" +
         esc(note || "") +
         "</div>" +
         "<h3>On the floor · " +
         on.length +
-        " of 13</h3>" +
-        on.map(x => row(x[0], x[1])).join("") +
+        "</h3><datalist id=wsGroups>" +
+        [...new Set(info.map(p => p.group).filter(Boolean))].map(g => "<option>" + esc(g) + "</option>").join(
+          ""
+        ) +
+        "</datalist>" +
+        on
+          .sort((a, b) => (a[0].group || "").localeCompare(b[0].group || "") || a[1] - b[1])
+          .map(x => row(x[0], x[1]))
+          .join("") +
         (off.length ? "<h3>Archived</h3>" + off.map(x => row(x[0], x[1])).join("") : "") +
-        "<p>Archiving hides a room and keeps its notes, tasks and messages. Renaming changes the name in Studio; the notes folder on your PC keeps its first name, so nothing moves.</p></div>";
+        "<p>Have as many rooms as you like. A group keeps rooms that belong together under one heading. Archiving hides a room and keeps its notes, tasks and messages. Renaming changes the name in Studio; the notes folder on your PC keeps its first name, so nothing moves.</p></div>";
   }
   async function change(data, note) {
     if (saving) return;
@@ -733,7 +761,8 @@
     const f = e.target;
     const name = f.elements.name.value.trim();
     if (!name) return;
-    if ("add" in f.dataset) return change({ op: "add", name }, name + " is added.");
+    if ("add" in f.dataset)
+      return change({ op: "add", name, group: f.elements.group.value }, name + " is added.");
     const i = +f.dataset.i;
     const p = info[i];
     if (name === p.name) {
@@ -744,6 +773,14 @@
     change({ op: "rename", i, name: p.name, to: name }, p.name + " is now " + name + ".");
   };
   manager.onchange = e => {
+    if (e.target.name === "group" && e.target.form.dataset.i) {
+      const i = +e.target.form.dataset.i;
+      const g = e.target.value.trim();
+      return change(
+        { op: "group", i, name: info[i].name, group: g },
+        info[i].name + (g ? " is in " + g + "." : " is in no group.")
+      );
+    }
     if (e.target.type !== "color") return;
     const i = +e.target.form.dataset.i;
     change(

@@ -10,7 +10,17 @@
   "use strict";
   const synth = root.speechSynthesis;
   const Rec = root.SpeechRecognition || root.webkitSpeechRecognition;
-  const picked = { aidetwo: { pitch: 0.95, rate: 1.02 }, aideone: { pitch: 1.15, rate: 1.0 } };
+  const picked = {};
+  const team = [];
+  try { // the rest of the table, each a little higher or lower so they can be told apart
+    JSON
+      .parse(document.querySelector("meta[name=studio-team]").content)
+      .filter(a => !a.off && /^[a-z]{2,14}$/.test(a.id))
+      .forEach((a, i) => {
+        picked[a.id] = { pitch: [1.15, .95, 1.05, .85, 1.25, .75][i % 6], rate: 1.02 };
+        team.push([a.id, a.name]);
+      });
+  } catch {}
   // VR sound devices that Windows may make the default microphone although nobody speaks into them.
   const silentDevice = /virtual desktop|steam streaming|oculus virtual/i;
   const aliasId = id => id === "default" || id === "communications";
@@ -495,9 +505,16 @@
       '<div class=vh><b>Voice and microphone</b><button type=button data-x>Close</button></div>' +
         '<h4>Microphone</h4><select data-dev aria-label="Microphone"></select><div class=bar><i data-bar></i></div><div class=info data-lvl role=status>Opening the microphone…</div>' +
         '<h4>Dictation</h4><div class=words data-txt>Say a sentence.</div><div class=verdict data-verdict role=status>Listening…</div>' +
-        '<h4>Spoken replies</h4><label><input type=checkbox data-replies> Read new replies from AideOne and AideTwo aloud</label>' +
-        '<label><span>AideOne</span><select data-voice=aideone></select><button type=button data-say=aideone>Test</button></label>' +
-        '<label><span>AideTwo</span><select data-voice=aidetwo></select><button type=button data-say=aidetwo>Test</button></label><div class=info data-sayinfo role=status></div>';
+        '<h4>Spoken replies</h4><label><input type=checkbox data-replies> Read new replies aloud</label>' +
+        team.map(([id, n]) =>
+          '<label><span>' +
+            n +
+            '</span><select data-voice=' +
+            id +
+            '></select><button type=button data-say=' +
+            id +
+            '>Test</button></label>').join('') +
+        '<div class=info data-sayinfo role=status></div>';
     d.body.append(el);
     el.showModal();
     const q = s => el.querySelector(s);

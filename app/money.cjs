@@ -3,6 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+// Shown to watch until the owner makes the list their own.
+const START = [['bitcoin', 'Bitcoin', 'BTC'], ['ethereum', 'Ethereum', 'ETH'], ['solana', 'Solana', 'SOL']];
 const FRESH = { now: 120e3, week: 15 * 60e3, year: 6 * 3600e3 };
 module.exports = function (
   home,
@@ -11,14 +13,13 @@ module.exports = function (
     base = 'https://api.coingecko.com/api/v3',
     gap = 5000,
     get = globalThis.fetch,
-    stocks: stockSource = {}
+    stocks: stockSource = {},
+    live: liveSource = {},
+    tick = () => {}
   } = {}
 ) {
-  const stocks = require('./stocks.cjs')(
-    home,
-    changed,
-    stockSource
-  ); // stocks keep their own files, so nothing there can upset the coins
+  const stocks = require('./stocks.cjs')(home, changed, stockSource); // stocks keep their own files, so nothing there can upset the coins
+  const live = require('./live.cjs')(home, d => d ? tick(d) : changed(), liveSource);
   const file = path.join(home, 'money.json');
   const cacheFile = path.join(home, 'prices.json');
   const fail = (m, status = 400) => {
@@ -38,7 +39,16 @@ module.exports = function (
     for (const k in cache) if (c[k] && typeof c[k] === 'object') cache[k] = c[k];
   } catch {}
   function holdings() {
-    if (!fs.existsSync(file)) return [];
+    if (!fs.existsSync(file))
+      return START.map(([coin, name, symbol]) => ({
+        id: 'start-' + coin,
+        kind: 'coin',
+        coin,
+        name,
+        symbol,
+        amount: 0,
+        at: null
+      }));
     try {
       const l = read(file).holdings;
       if (!Array.isArray(l)) throw 0;
@@ -185,7 +195,42 @@ module.exports = function (
     } catch (e) {
       st = { list: [], prices: {}, ready: false, waiting: 0, problem: e.message, broken: true };
     }
-    return { holdings: list, prices, waiting: queue.length, problem, file, stocks: st };
+    // Live prices lie over the slower ones. History keeps coming from the slower ones.
+    live.want(
+      list.filter(h => h.kind === 'coin').map(h => ({
+        id: h.coin,
+        symbol: h.symbol,
+        ref: cache.now[h.coin]?.price
+      })),
+      st.list.map(h => h.symbol)
+    );
+    for (const id in prices) {
+      const l = live.at.coins[id];
+      if (l && l.at > (prices[id].seen || 0) - 60e3)
+        Object.assign(
+          prices[id],
+          { price: l.price, seen: l.at, live: true },
+          l.day == null ? {} : { day: l.day }
+        );
+    }
+    for (const s in st.prices) {
+      const l = live.at.stocks[s];
+      const p = st.prices[s];
+      if (!l || l.at < (p.seen || 0)) continue;
+      const t = (live.trail[s] || []).filter(x => x[0] > (p.seen || 0));
+      const before = l.prev && p.seen && l.at - p.seen > 36e5 ? [p.seen, l.prev] : p.prev;
+      Object.assign(p, { price: l.price, day: l.day, seen: l.at, live: true, prev: before || null });
+      if (t.length) p.week = (p.week || []).concat(t);
+    }
+    return {
+      holdings: list,
+      prices,
+      waiting: queue.length,
+      problem,
+      file,
+      stocks: { ...st, past: st.ready, ready: st.ready || live.ready },
+      live: { ready: live.ready, problem: live.problem }
+    };
   }
   const amount = v => {
     const n = typeof v === 'string' ? Number(v.replace(/[$,\s]/g, '')) : v;
@@ -193,12 +238,23 @@ module.exports = function (
       fail('Type an amount above zero.');
     return n;
   };
+  // A coin may be on the page only to watch it.
+  const held = v => v === undefined || v === null || v === '' || Number(v) === 0 ? 0 : amount(v);
   const words = (v, n) => {
     if (typeof v !== 'string' || !v.trim() || v.length > n) fail('Use a name up to ' + n + ' characters.');
     return v.trim();
   };
   async function request(d) {
     if (d.op === 'state') return state();
+    if (d.op === 'live-key') {
+      await live.setKey(d.key);
+      return state();
+    }
+    if (d.op === 'live-forget') {
+      live.forget();
+      return state();
+    }
+    if (d.op === 'stock-find' && live.ready) return live.find(words(d.q, 60));
     if (typeof d.op === 'string' && d.op.startsWith('stock-')) {
       const r = await stocks.request(d);
       return d.op === 'stock-find' ? r : state();
@@ -224,7 +280,7 @@ module.exports = function (
       const h = {
         id: crypto.randomUUID(),
         kind: d.kind,
-        amount: amount(d.amount),
+        amount: d.kind === 'coin' ? held(d.amount) : amount(d.amount),
         at: new Date().toISOString()
       };
       if (d.kind === 'coin') {
@@ -243,7 +299,7 @@ module.exports = function (
       if (i < 0) fail('That entry is no longer there. Reopen the page.', 409);
       if (d.op === 'remove') list.splice(i, 1);
       else {
-        list[i].amount = amount(d.amount);
+        list[i].amount = list[i].kind === 'coin' ? held(d.amount) : amount(d.amount);
         list[i].at = new Date().toISOString();
       }
     } else fail('Unknown action.');
@@ -257,6 +313,7 @@ module.exports = function (
       closed = true;
       clearTimeout(timer);
       stocks.close();
+      live.close();
     }
   };
 };

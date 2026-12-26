@@ -1,6 +1,6 @@
 LUMENTABLE: QUICK GUIDE
 
-This is an early test version (0.1.1). Expect rough edges, and keep a backup of
+This is an early test version (0.2.0). Expect rough edges, and keep a backup of
 anything you put in it.
 
 Install (a few minutes)
@@ -20,7 +20,18 @@ You need
 
 Make it yours
 Open Personalize in the left menu whenever you like: your name, the Studio's
-name, logo and main color, and each assistant's name, picture and color.
+name, logo and main color.
+
+Your team
+Open Team in the left menu to rename your assistants, choose their figures, let
+them choose their own, or add more. Each one can run on Claude, ChatGPT, Gemini,
+another model, or a program of your own. The first two always keep their seats.
+
+What assistants may change
+During a task they change files in your Studio folder only. If a job needs
+another folder, they ask you, and you can add it under Personalize. Three things
+to know: Codex can also write in Windows' temporary folder, a program of your
+own is not held to this, and neither are commands if you turn those on.
 
 On your phone
 1. In the Studio on the PC, open Phone.
@@ -35,16 +46,18 @@ can use your Studio, and so your assistants on this PC.
 Private by design
 There is no shared server and no shared account. Nobody else's Studio can see
 yours, and yours cannot see theirs. What does leave your PC:
-- Messages and the files an assistant reads go to your own Claude or Codex
-  account, as they do when you use those programs yourself.
+- Messages and the files an assistant reads go to the AI service that assistant
+  runs on, through your own account.
 - With the phone website on, pages travel through Cloudflare.
 - Money and music ask their own services only if you use those pages.
 - Dictation may use your browser's speech service.
 
 Where your things are
 - Your Studio folder: "My Studio" in your user folder. Notes, messages, tasks,
-  pictures and project files. Back this up.
-- Your passcode (scrambled), money page and music sign-in:
+  pictures and project files.
+- Backups: the Backups page makes a dated copy once a day on this PC and can
+  bring one back. Also keep a copy on another drive.
+- Your passcode (scrambled), team, keys, money page and music sign-in:
   %LOCALAPPDATA%\My Studio
 - The program: %LOCALAPPDATA%\Programs\Lumentable
 

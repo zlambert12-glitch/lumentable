@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="StudioName">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#050914">
 <meta name="format-detection" content="telephone=no">
 <style>
@@ -585,8 +585,6 @@ footer button { padding:3px 10px }
   border-radius:12px;
   padding:10px 13px
 }
-#floorPanel #agents button:first-child { --accent:#c194ff }
-#floorPanel #agents button:last-child { --accent:#5affee }
 #floorPanel #agents button:hover { border-color:var(--accent); transform:translateY(-1px) }
 #agents button .person { flex:1; gap:0 }
 #agents .person b { display:flex; align-items:center; gap:5px; flex-wrap:wrap }
@@ -918,6 +916,9 @@ header .brand>span { display:none!important }
   }
 }
 .face { display:block; width:100%; height:100%; border-radius:inherit; object-fit:cover }
+.fig { display:block; width:100%; height:100%; object-fit:contain; mix-blend-mode:screen }
+#home .ag .o .fig { width:50px; height:50px; border-radius:50% }
+#fresh .crew i .fig { width:44px; height:44px; border-radius:50% }
 #home .ag .o .face { width:50px; height:50px; border-radius:50% }
 #fresh .crew i .face { width:46px; height:46px; border-radius:50% }
 #agents .orb { overflow:hidden }
@@ -943,10 +944,13 @@ header .brand>span { display:none!important }
 <div id=delivery role=status>Ctrl + Enter sends to the shared room.</div></section></aside></div><footer><span id=last aria-live=polite></span><button class=right data-a="refresh">Refresh</button></footer></main>
 <dialog><div class=row><h2 id=heading></h2><button data-a="close" class="right light" aria-label="Close">×</button></div><p role=alert id=error></p><div id=contents></div></dialog>
 <meta name="studio-session" content="OFFICE_LOCAL_SESSION">
+<meta name="studio-team" content="OFFICE_TEAM">
 <meta name="studio-projects" content="OFFICE_PROJECTS">
 <script src="remote.js"></script>
 <script src="three.min.js"></script>
 <script src="voice.js"></script>
+<script src="figures.js"></script>
+<script src="figure-icons.js"></script>
 <script src="studio.js"></script>
 <script src="workspace.js"></script>
 <script src="progress.js"></script>
@@ -955,6 +959,9 @@ header .brand>span { display:none!important }
 <script src="floor.js"></script>
 <script src="home.js"></script>
 <script src="money.js"></script>
+<script src="today.js"></script>
+<script src="backup.js"></script>
+<script src="team.js"></script>
 <script src="music.js"></script>
 <script src="qr.js"></script>
 <script src="phone.js"></script></body></html>

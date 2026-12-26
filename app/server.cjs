@@ -7,6 +7,7 @@ const http = require('node:http');
 const net = require('node:net');
 const crypto = require('node:crypto');
 const cp = require('node:child_process');
+const zlib = require('node:zlib');
 const profiles = require('./profile.cjs');
 const ai = require('./ai.cjs');
 const setups = require('./setup.cjs');
@@ -16,11 +17,11 @@ const store = join(base, 'studio-data');
 const projects = ['Studio'];
 const projectColors = ['#58caff'];
 const spare = ['#ffc857', '#8dff8a', '#ff9d5c', '#7aa2ff', '#f78bff', '#5ef0c0'];
-const maxProjects = 13;
-const maxSaved = 24;
+const maxSaved = 2000; // far more than anyone needs; only stops a runaway
 const folders = [...projects];
 const archived = projects.map(() => false);
 const formerly = projects.map(() => []);
+const groups = projects.map(() => '');
 const people = [];
 const roomNames = ['main', 'handoffs', 'builds', 'direction'];
 const read = f => fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '');
@@ -87,6 +88,7 @@ function putNote(r, title, body, rev) {
     fs.writeFileSync(f, body, { flag: 'wx' });
   }
 }
+const noteCache = new Map(); // a note is read again only when its file changes, so many rooms stay quick
 function notes() {
   let list = [];
   for (let r = 0; r < projects.length; r++) {
@@ -95,9 +97,21 @@ function notes() {
       try {
         let title = n.slice(0, -3);
         let file = notePath(r, title);
-        if (!fs.statSync(file).isFile() || fs.statSync(file).size > 300000) continue;
-        let body = read(file);
-        list.push({ title, r, text: body, rev: digest(body), time: fs.statSync(file).mtime.toISOString() });
+        let st = fs.statSync(file);
+        if (!st.isFile() || st.size > 300000) continue;
+        let old = noteCache.get(file);
+        if (!old || old.ms !== st.mtimeMs || old.size !== st.size) {
+          let body = read(file);
+          old = {
+            ms: st.mtimeMs,
+            size: st.size,
+            text: body,
+            rev: digest(body),
+            time: st.mtime.toISOString()
+          };
+          noteCache.set(file, old);
+        }
+        list.push({ title, r, text: old.text, rev: old.rev, time: old.time });
       } catch {}
     }
   }
@@ -107,7 +121,7 @@ let me = null;
 let runner = null;
 function belong(p) {
   me = p;
-  people.splice(0, 2, ...p.assistants.map(a => a.id));
+  people.splice(0, people.length, ...p.assistants.map(a => a.id));
   postRE = new RegExp(
     '^(\\d{8})T(\\d{6})Z_(owner|' + people.join('|') + ')_(main|handoffs|builds|direction)\\.(?:md|txt)$',
     'i'
@@ -151,6 +165,7 @@ function useProjects(list) {
     projectColors[i] = p.color;
     archived[i] = i > 0 && p.archived;
     formerly[i] = p.was;
+    groups[i] = i > 0 && p.group || '';
   });
 }
 const projectList = () => projects.map((name, i) => ({
@@ -158,13 +173,16 @@ const projectList = () => projects.map((name, i) => ({
   folder: folders[i],
   color: projectColors[i],
   archived: archived[i],
-  was: [...formerly[i]]
+  was: [...formerly[i]],
+  ...groups[i] ? { group: groups[i] } : {}
 }));
 const publicProjects = () => projects.map((name, i) => ({
   name,
   color: projectColors[i],
-  archived: archived[i]
+  archived: archived[i],
+  group: groups[i]
 }));
+const groupName = v => typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, 30) : '';
 function loadProjects() {
   if (!exists(projectFile)) return;
   try {
@@ -180,7 +198,8 @@ function loadProjects() {
         folder: dir,
         color: hexColor.test(p.color) ? p.color : list[i]?.color || nextColor(i),
         archived: p.archived === true,
-        was: Array.isArray(p.was) ? p.was.filter(x => typeof x === 'string' && x) : []
+        was: Array.isArray(p.was) ? p.was.filter(x => typeof x === 'string' && x) : [],
+        group: groupName(p.group)
       };
     }
     useProjects(list);
@@ -208,10 +227,6 @@ function saveProjects(list) {
 function changeProject(data) {
   const op = data.op || 'add';
   const list = projectList();
-  const room = () => {
-    if (list.filter(p => !p.archived).length >= maxProjects)
-      error('The floor holds ' + maxProjects + ' projects. Archive one first.');
-  };
   const free = (n, own) => {
     for (let p of list)
       if (p !== own) {
@@ -230,14 +245,13 @@ function changeProject(data) {
   if (op === 'add') {
     const n = projectName(data.name);
     free(n);
-    room();
     if (list.length >= maxSaved) error('Studio can keep ' + maxSaved + ' projects, including archived ones.');
     const color = hexColor.test(data.color) ? data.color : nextColor(list.length);
     if (projectsBroken) saveProjects(list);
     folder(store, n);
     folder(store, n, 'Attachments');
     fs.mkdirSync(join(profiles.home(), 'projects', n), { recursive: true });
-    list.push({ name: n, folder: n, color, archived: false, was: [] });
+    list.push({ name: n, folder: n, color, archived: false, was: [], group: groupName(data.group) });
     saveProjects(list);
     return n;
   }
@@ -253,11 +267,13 @@ function changeProject(data) {
   } else if (op === 'color') {
     if (!hexColor.test(data.color)) error('Choose a color.');
     p.color = data.color;
+  } else if (op === 'group') {
+    if (!i) error(p.name + ' is the shared hub, so it stands on its own.');
+    p.group = groupName(data.group);
   } else if (op === 'archive') {
     if (!i) error(p.name + ' is the shared hub, so it stays on the floor.');
     p.archived = true;
   } else if (op === 'restore') {
-    if (p.archived) room();
     p.archived = false;
   } else error('Unknown project action.');
   saveProjects(list);
@@ -320,10 +336,27 @@ function searchOlder(q) {
   }
   return found;
 }
+const atTable = () => me.assistants.filter(a => !a.off).map(a => a.id);
+function everyone() {
+  if (me.reply !== 'one') return atTable();
+  const h = hostState();
+  const out = id => {
+    const e = h && h.agents[id];
+    return e && (e.state === 'working' || e.state === 'failed' && Date.now() - Date.parse(e.since) < 3600000);
+  };
+  return [atTable().find(id => !out(id)) || atTable()[0]];
+}
 function post(room, to, body, before) {
-  if (!roomNames.includes(room) || !['both', ...people, 'none'].includes(to)) error('Invalid destination.');
+  const list = Array.isArray(to) ? to : [to];
+  if (
+    !roomNames.includes(room) ||
+    !list.length ||
+    !list.every(x => ['both', 'none', ...atTable()].includes(x)) ||
+    list.length > 1 && list.some(x => x === 'both' || x === 'none')
+  )
+    error('Invalid destination.');
   let message = text(body, 10000);
-  if (to !== 'none') message = (to === 'both' ? '@' + people.join(' @') : '@' + to) + ' ' + message;
+  if (list[0] !== 'none') message = '@' + (list[0] === 'both' ? everyone() : list).join(' @') + ' ' + message;
   for (let i = 0; i < 60; i++) {
     let iso = new Date(Date.now() + i * 1000).toISOString();
     let dir = folder(base, 'posts', iso.slice(0, 10));
@@ -424,6 +457,10 @@ function getBoard() {
   if (!Array.isArray(b.tasks) || !Array.isArray(b.log)) error('Invalid queue file.', 409);
   return b;
 }
+const seat = i => {
+  if (!atTable().includes(people[integer(i, people.length)])) error('That agent is not at the table.');
+  return i;
+};
 function task(data) {
   let b = getBoard();
   let o = data.op;
@@ -431,13 +468,22 @@ function task(data) {
   if (o === 'team') {
     const brief = text(data.brief, 4000);
     const r = integer(data.r, projects.length);
+    // Who works on it: the ones named, or the first two at the table. Everybody at once would multiply the usage.
+    const who =
+      Array.isArray(data.who) && data.who.length
+        ? [...new Set(data.who)].map(i => people[integer(i, people.length)])
+        : atTable().slice(0, 2);
+    if (!who.every(x => atTable().includes(x))) error('That agent is not at the table.');
     const id = crypto.randomUUID();
     const time = stamp();
     t = {
       id,
       r,
-      a: 0,
+      a: people.indexOf(who[0]),
       team: true,
+      ...(who.length !== 2 || people.indexOf(who[0]) > 1 || people.indexOf(who[1]) > 1
+        ? { who: who.map(x => people.indexOf(x)) }
+        : {}),
       time,
       t: brief.slice(0, 95),
       body: brief.length > 95 ? brief : '',
@@ -449,7 +495,7 @@ function task(data) {
     b.log.unshift({ id, time, r, a: t.a, op: 'team', s: 'Posted', title: t.t });
     const original = read(board);
     try {
-      post('handoffs', 'both', 'Task: [' + projects[r] + '] ' + brief, name => {
+      post('handoffs', who, 'Task: [' + projects[r] + '] ' + brief, name => {
         t.posted = name;
         atomic(board, JSON.stringify(b, null, 2));
       });
@@ -465,7 +511,7 @@ function task(data) {
       t: text(data.title, 120),
       body: String(data.brief || '').slice(0, 2000),
       r: integer(data.r, projects.length),
-      a: integer(data.a, 2),
+      a: seat(data.a),
       s: 'Queued',
       pin: true,
       version: 0
@@ -475,7 +521,8 @@ function task(data) {
     error('Another view changed this item. Refresh and retry.', 409);
   if (o === 'pin') t.pin = !t.pin;
   else if (o === 'handoff') {
-    t.a = 1 - t.a;
+    const there = atTable().map(x => people.indexOf(x));
+    t.a = data.a === undefined ? there[(there.indexOf(t.a) + 1) % there.length] : seat(data.a);
     t.s = 'Handoff';
   } else if (o === 'review') t.s = 'Needs you';
   else if (o === 'approve' || o === 'return') {
@@ -490,6 +537,7 @@ function task(data) {
   if (o === 'handoff') {
     delete t.posted;
     delete t.team;
+    delete t.who;
   }
   t.version++;
   t.time = stamp();
@@ -515,6 +563,17 @@ const phoneStandIn = () =>
 const stockStandIn = () =>
   process.argv.includes('--verify') && process.env.STUDIO_STOCKS
     ? { stocks: { base: process.env.STUDIO_STOCKS, span: 4000 } }
+    : process.argv.includes('--verify') && process.env.STUDIO_PRICES
+    ? {
+      gap: 50,
+      base: process.env.STUDIO_PRICES + '/gecko',
+      stocks: { base: process.env.STUDIO_PRICES + '/massive', span: 100 },
+      live: {
+        coinFeed: process.env.STUDIO_PRICES.replace('http', 'ws') + '/coins',
+        stockFeed: process.env.STUDIO_PRICES.replace('http', 'ws') + '/stocks',
+        stockBase: process.env.STUDIO_PRICES + '/finnhub'
+      }
+    }
     : {};
 function setup() {
   if (!exists(join(base, 'START-HERE.md')) || !exists(join(base, 'desks')) || !exists(join(base, 'posts')))
@@ -539,12 +598,19 @@ function attach(data) {
   fs.writeFileSync(f, bin, { flag: 'wx' });
   return n;
 }
-function hostState() {
-  const f = safeFile(join(store, 'host.json'));
-  if (!exists(f)) return null;
+const teamFolder = () => join(privateHome(), 'team');
+function readHost() {
   try {
-    const host = JSON.parse(read(f));
-    if (host.v !== 1 || !host.agents) return null;
+    const h = JSON.parse(read(join(teamFolder(), 'host.json')));
+    return h.v === 1 && h.agents ? h : null;
+  } catch {
+    return null;
+  }
+}
+function hostState() {
+  try {
+    const host = readHost();
+    if (!host) return null;
     const clean = e =>
       e && ['working', 'replied', 'quiet', 'failed'].includes(e.state) && typeof e.post === 'string'
         ? {
@@ -600,26 +666,47 @@ const buildList = () => projects.map((name, i) => ({
 })).filter(p => !archived[p.i]);
 
 function serve(onReady) {
-  belong(me || profiles.load());
+  me = profiles.load();
+  belong(me);
   setup();
+  fs.mkdirSync(teamFolder(), { recursive: true });
   const token = crypto.randomBytes(32).toString('hex');
   const clients = new Set();
   const watchers = [];
   const mine = f => profiles.fill(read(join(__dirname, f)), me);
-  const page = () => mine('Studio.html').replace('OFFICE_LOCAL_SESSION', token).replace(
-    'OFFICE_PROJECTS',
-    JSON.stringify(publicProjects()).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
-  );
+  const page = () => mine('Studio.html')
+    .replace('OFFICE_LOCAL_SESSION', token)
+    .replace(
+      'OFFICE_PROJECTS',
+      JSON.stringify(publicProjects()).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+    )
+    .replace(
+      'OFFICE_TEAM',
+      () => profiles.team(me).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+    );
   let origin;
   let timer;
   let shutdown;
+  let ready = false;
+  const agents = require('./agents.cjs')(privateHome());
   runner = require('./runner.cjs')({
     profile: me,
     work: profiles.home(),
-    store,
+    store: teamFolder(),
+    changed: () => notify(),
     ai,
     projectOf: project,
     projectAt: i => ({ name: projects[i], folder: folders[i], note: stateNote(i) }),
+    about: () => {
+      try {
+        return read(notePath(0, 'About me'));
+      } catch {
+        return '';
+      }
+    },
+    noteList: f => notes().filter(n => folders[n.r] === f || !n.r).map(n =>
+      folders[n.r] + '/' + n.title + '.md'),
+    agents,
     desk: (id, line, post) => atomic(join(folder(base, 'desks'), id + '.txt'), line + '\n' + post + '\n'),
     recent: (room, n) => {
       const l = [];
@@ -654,10 +741,221 @@ function serve(onReady) {
   const say = what => {
     for (let c of clients) c.write('event: ' + what + '\ndata: changed\n\n');
   };
-  const money = require('./money.cjs')(privateHome(), () => say('money'), stockStandIn());
+  const money = require('./money.cjs')(
+    privateHome(),
+    () => say('money'),
+    {
+      ...stockStandIn(),
+      tick: d => {
+        for (let c of clients) c.write('event: price\ndata: ' + JSON.stringify(d) + '\n\n');
+      }
+    }
+  );
   const real = require.main === module && !process.argv.includes('--verify');
   const phone = require('./phone.cjs')(privateHome(), me.port, () => say('phone'), phoneStandIn());
   const music = require('./music.cjs')(privateHome(), () => say('music'), standIns());
+  // ---- The team: who sits at the table and what each of them runs on ----
+  const teamState = async () => {
+    const programs = {};
+    for (const a of ['claude', 'codex', 'gemini']) programs[a] = ! !ai.locate(a);
+    return {
+      reply: me.reply,
+      problem: me.problem || '',
+      programs,
+      agents: me.assistants.map((a, i) => ({
+        i,
+        id: a.id,
+        name: a.name,
+        color: a.color,
+        app: a.app,
+        model: a.model || '',
+        url: a.url || '',
+        command: a.command || '',
+        off: ! !a.off,
+        figure: profiles.figure(a),
+        why: profiles.figure(a) ? a.why || '' : '',
+        core: i < 2,
+        key: agents.hasKey(a.id),
+        found:
+          a.app === 'api'
+            ? true
+            : a.app === 'program'
+            ? ! !ai.program(agents.split(a.command)[0])
+            : programs[a.app],
+        ...agents.used(a.id)
+      }))
+    };
+  };
+  // Everyone chooses their own figure. The shapes that are taken are left out, so no two look alike while there are enough.
+  const wear = (i, figure, why) => {
+    const list = me.assistants.map(a => ({ ...a }));
+    delete list[i].figure;
+    delete list[i].why;
+    if (figure)
+      Object.assign(list[i], { figure: { ...figure, line: profiles.mark(profiles.lineOf(list[i])) }, why });
+    const p = profiles.clean({ ...me, assistants: list }, me);
+    profiles.keep(p);
+    Object.assign(me, p);
+  };
+  const SAYS = {
+    block: 'a tilted block',
+    pyramid: 'a pyramid with a light circling it',
+    visor: 'a round head with a visor',
+    drop: 'a smooth drop',
+    star: 'a star of long blades',
+    gem: 'a cut gem with small shards',
+    gyro: 'a ball inside turning rings',
+    stack: 'floating slabs, one above the other'
+  };
+  const pickWords = a => {
+    const all = profiles.lines();
+    const others = me.assistants.filter(x => x !== a && !x.off).map(x => ({
+      name: x.name,
+      color: x.color,
+      ...profiles.look(x, all)
+    }));
+    const free = profiles.SHAPES.filter(s => !others.some(x => x.shape === s));
+    return 'You are ' +
+        a.name +
+        ', and you are choosing how you look on the Studio Floor of ' +
+        me.studio +
+        ': a floating figure of light. Choose what represents you best.\n' +
+        'Shapes:\n' +
+        (free.length ? free : profiles.SHAPES).map(s => '- ' + s + ': ' + SAYS[s]).join('\n') +
+        '\nTemperaments: calm (slow, small moves), curious (looks everywhere), playful (hops and winks), bold (firm nods, narrowed eyes).' +
+        '\nColor: # and six digits, bright, and clearly different from the others: ' +
+        others.map(x => x.name + ' ' + x.color).join(', ') +
+        '.' +
+        '\nUse no tool. Answer with one line only, in this form:\nFIGURE: shape | #color | temperament | why it is you, in at most twelve words';
+  };
+  const chosen = (i, text) => {
+    const m = /FIGURE:[\s*`"]*([a-z]+)[\s*`"]*\|[\s*`"]*(#[0-9a-f]{6})\b[\s*`"]*\|[\s*`"]*([a-z]+)[\s*`"]*(?:\|\s*(.{1,140}))?/i.exec(
+      text
+    );
+    const shape = m && m[1].toLowerCase();
+    if (!m || !profiles.SHAPES.includes(shape)) return false;
+    wear(i, { shape, color: m[2], mood: m[3].toLowerCase() }, (m[4] || '').replace(/[*`"<>]/g, '').trim());
+    return true;
+  };
+  async function team(d) {
+    if (d.op === 'state') return teamState();
+    const keepTeam = list => {
+      const p = profiles.clean({ ...me, assistants: list }, me);
+      profiles.keep(p);
+      Object.assign(me, p);
+      belong(me);
+      folder(base, 'desks');
+      notify();
+    };
+    const list = me.assistants.map(a => ({ ...a }));
+    if (d.op === 'reply') {
+      if (!['one', 'all'].includes(d.reply)) error('Choose who answers.');
+      const p = profiles.clean({ ...me, reply: d.reply }, me);
+      profiles.keep(p);
+      Object.assign(me, p);
+      return teamState();
+    }
+    if (d.op === 'add') {
+      const a = { ...agents.engine(d), name: d.name, color: d.color };
+      keepTeam([...list, a]);
+      const id = me.assistants[me.assistants.length - 1].id;
+      if (d.key) agents.setKey(id, d.key);
+      return teamState();
+    }
+    const i = integer(d.i, list.length);
+    if (list[i].id !== d.id) error('The team changed in another window. Reload and try again.', 409);
+    if (d.op === 'change') {
+      if (runner.busy) error('Someone is working. Change the team when they are done.', 409);
+      const { app, model, url, command, ...rest } = list[i];
+      const run = agents.engine(d);
+      // A key belongs to the address it was given for. It never goes along to another one.
+      if (agents.hasKey(d.id) && (run.app !== 'api' || run.url !== url))
+        agents.setKey(d.id, '');
+      list[i] = { ...rest, ...run, name: d.name, color: d.color || rest.color };
+      keepTeam(list);
+      if (d.key) agents.setKey(d.id, d.key);
+    } else if (d.op === 'leave') {
+      if (i < 2) error(list[i].name + ' always has a seat.');
+      if (runner.busy) error('Someone is working. Change the team when they are done.', 409);
+      list[i].off = true;
+      keepTeam(list);
+    } else if (d.op === 'back') {
+      delete list[i].off;
+      keepTeam(list);
+    } else if (d.op === 'face') {
+      const f = profiles.pictureFile(profiles.faceKey(me, i));
+      if (d.picture === null) fs.rmSync(f, { force: true });
+      else {
+        const b = profiles.picture(d.picture);
+        fs.mkdirSync(path.dirname(f), { recursive: true });
+        fs.writeFileSync(f, b);
+      }
+    } else if (d.op === 'figure') {
+      if (d.shape !== undefined && !profiles.SHAPES.includes(d.shape))
+        error('That figure is not in the set.');
+      if (d.color !== undefined && !/^#[0-9a-f]{6}$/i.test(d.color)) error('Choose a color.');
+      if (d.mood !== undefined && !profiles.MOODS.includes(d.mood))
+        error('That temperament is not in the set.');
+      const { shape, color, mood } = d;
+      if (d.reset === true) wear(i, null, '');
+      else if (shape || color || mood)
+        wear(
+          i,
+          {
+            ...profiles.figure(me.assistants[i]),
+            ...(shape ? { shape } : {}),
+            ...(color ? { color } : {}),
+            ...(mood ? { mood } : {})
+          },
+          ''
+        );
+      else error('Choose a figure, a color or a temperament.');
+    } else if (d.op === 'pick') {
+      // One short question, only when the owner presses the button or gives a new agent a seat.
+      const a = me.assistants[i];
+      const ask = pickWords(a);
+      let text;
+      try {
+        text = await (a.app === 'api'
+          ? agents.model(a, ask, { cwd: profiles.home(), minutes: 2 })
+          : ai.ask(a, ask, { cwd: profiles.home(), minutes: 2 }));
+      } catch (e) {
+        error(e.message, 409);
+      }
+      agents.count(a.id, ask.length, text.length);
+      if (!chosen(i, text))
+        error(
+          a.name + ' answered, but did not name one of the figures. Ask again, or choose one yourself.',
+          409
+        );
+    } else if (d.op === 'test') {
+      const a = me.assistants[i];
+      const ask = 'Reply with one short, friendly sentence that says you are ready. Do not use any tool.';
+      const o = { cwd: profiles.home(), minutes: 2 };
+      try {
+        const text = await (a.app === 'api' ? agents.model(a, ask, o) : ai.ask(a, ask, o));
+        agents.count(a.id, ask.length, text.length);
+        return { said: text.slice(0, 300) };
+      } catch (e) {
+        error(e.message, 409);
+      }
+    } else error('Unknown team action.');
+    return teamState();
+  }
+  const backup = require('./backup.cjs')(base, privateHome(), {
+    busy: () => runner.busy,
+    say: () => say('backup'),
+    restored() {
+      projectsBroken = false;
+      loadProjects();
+      for (let r = 0; r < projects.length; r++) folder(vault(r), 'Attachments');
+      Object.assign(me, profiles.load());
+      belong(me);
+      say('team');
+      say('projects');
+      notify();
+    }
+  });
   const boxes = new Map();
   // With the phone link on, the Studio stays up after its window closes, so the phone can still open it.
   // If its own files were updated meanwhile, it starts itself again with the new ones, without a window.
@@ -676,10 +974,11 @@ function serve(onReady) {
     shutdown = setTimeout(() => {
       if (clients.size) return;
       const again = phone.on && age() !== born;
-      if ((phone.on || runner.busy) && !again || runner.busy) return finishLater();
-      for (let c of clients) c.end();
+      if (phone.on && !again || runner.busy) return finishLater();
       runner.close();
+      for (let c of clients) c.end();
       money.close();
+      backup.close();
       music.close();
       phone.close();
       server.close();
@@ -698,7 +997,9 @@ function serve(onReady) {
       }
     }, Number(process.argv.includes('--verify') && process.env.STUDIO_LINGER) || 180000);
   }
+  ready = true;
   function notify() {
+    if (!ready) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
       builds.refresh();
@@ -716,6 +1017,20 @@ function serve(onReady) {
     function send(code, d, type = 'application/json; charset=utf-8', to = res) {
       to.writeHead(code, { 'Content-Type': type });
       to.end(Buffer.isBuffer(d) || typeof d === 'string' ? d : JSON.stringify(d));
+    }
+    // Scripts and the font may stay in the browser, which asks each time whether its copy is still right. That saves the
+    // phone about 1.4 MB per visit. "private" keeps every copy out of shared caches on the way.
+    function keepable(d, type) {
+      const tag = '"' + digest(d).slice(0, 24) + '"';
+      res.setHeader('Cache-Control', 'private, no-cache');
+      res.setHeader('ETag', tag);
+      const has = String(req.headers['if-none-match'] || '').split(',').map(s => s.trim().replace(
+        /^W\//,
+        ''
+      ));
+      if (!has.includes(tag)) return send(200, d, type);
+      res.writeHead(304);
+      res.end();
     }
     try {
       res.setHeader('Cache-Control', 'no-store');
@@ -803,15 +1118,25 @@ function serve(onReady) {
         req.method === 'GET' &&
         [
           '/voice.js', '/studio.js', '/workspace.js', '/progress.js', '/brain.js', '/look.js', '/floor.js',
-          '/home.js', '/money.js', '/music.js', '/phone.js', '/qr.js', '/remote.js', '/three.min.js'
+          '/home.js', '/money.js', '/today.js', '/backup.js', '/team.js', '/figures.js', '/figure-icons.js',
+          '/music.js', '/phone.js', '/qr.js', '/remote.js', '/three.min.js'
         ].includes(key)
       )
-        return send(200, mine(key.slice(1)), 'text/javascript; charset=utf-8');
+        return keepable(
+          key === '/three.min.js' ? read(join(__dirname, 'three.min.js')) : mine(key.slice(1)),
+          'text/javascript; charset=utf-8'
+        );
       if (key === '/sora.woff2' && req.method === 'GET')
         return send(200, fs.readFileSync(join(__dirname, 'sora.woff2')), 'font/woff2');
       if (key === '/brand.svg') return send(200, profiles.brand(me), 'image/svg+xml');
-      if (key === '/face-one.png' || key === '/face-two.png' || key === '/logo.png') {
-        const b = profiles.readPicture(key === '/logo.png' ? 'logo' : key.slice(6, 9));
+      const face = /^\/face\/([a-z]{2,14})\.png$/.exec(key);
+      if (face && req.method === 'GET') {
+        const b =
+          people.includes(face[1]) && profiles.readPicture(profiles.faceKey(me, people.indexOf(face[1])));
+        return b ? send(200, b, 'image/png') : send(404, { error: 'No picture.' });
+      }
+      if (key === '/logo.png') {
+        const b = profiles.readPicture('logo');
         return b ? send(200, b, 'image/png') : send(404, { error: 'No picture.' });
       }
       if (key === '/favicon.ico')
@@ -895,7 +1220,27 @@ function serve(onReady) {
         if (box.text) box.flush();
         return;
       }
-      if (req.method === 'GET' && key === '/state') return send(200, snapshot());
+      if (req.method === 'GET' && key === '/state') {
+        // Notes and messages are most of this and rarely change. A window that already has them says so and gets the rest.
+        const full = snapshot();
+        for (const k of ['notes', 'log']) {
+          const tag = digest(
+            k === 'notes'
+              ? full.notes.map(n => n.r + n.title + n.rev).join('|')
+              : full.log.map(p => p.name + p.body.length + p.r).join('|')
+          ).slice(0, 16);
+          full[k + 'Tag'] = tag;
+          if (u.searchParams.get(k) === tag) full[k] = null;
+        }
+        const d = JSON.stringify(full);
+        if (from === 'local' || d.length < 2000 || !/\bgzip\b/.test(req.headers['accept-encoding'] || ''))
+          return send(200, d);
+        return zlib.gzip(d, (e, z) => {
+          if (e) return send(200, d);
+          res.setHeader('Content-Encoding', 'gzip');
+          send(200, z);
+        });
+      }
       if (req.method === 'GET' && key === '/search') return send(200, searchOlder(u.searchParams.get('q')));
       if (req.method === 'GET' && key === '/file') {
         let name = filename(u.searchParams.get('name'));
@@ -932,14 +1277,24 @@ function serve(onReady) {
       } else if (key === '/phone') {
         if (from !== 'local' && data.op !== 'state') error('Change this on the PC.', 403);
         return send(200, { ok: true, result: await phone.request(data) });
+      } else if (key === '/team') {
+        if (from !== 'local' && data.op !== 'state') error('Change the team on the PC.', 403);
+        const result = await team(data);
+        if (data.op !== 'state' && data.op !== 'test') say('team');
+        return send(200, { ok: true, result });
+      } else if (key === '/backup') {
+        if (from !== 'local' && !['state', 'look', 'now'].includes(data.op)) error('Restore on the PC.', 403);
+        const result = await backup.request(data);
+        if (from !== 'local') result.folder = '';
+        return send(200, { ok: true, result });
       } else if (key === '/setup') {
         if (from !== 'local') error('Change this on the PC.', 403);
-        const r = await setups.request(data, me);
+        const result = await setups.request(data, me);
         if (data.op === 'save') {
-          Object.assign(me, r);
+          Object.assign(me, result);
           say('change');
         }
-        return send(200, { ok: true, result: r });
+        return send(200, { ok: true, result });
       } else if (key === '/window') {
         if (data.op !== 'minimize' || from !== 'local') error('Unknown window action.');
         await minimize();
@@ -978,6 +1333,7 @@ function serve(onReady) {
     close() {
       runner.close();
       money.close();
+      backup.close();
       music.close();
       phone.close();
       builds.close();
@@ -1021,14 +1377,13 @@ if (require.main === module) {
   }
   const begin = async quiet => {
     me = profiles.load();
-    if (!me)
-      me = await setups.first(o => {
+    if (!me) {
+      await setups.first(o => {
         url = o;
         open();
-      }).then(p => {
-        quiet = true;
-        return p;
       });
+      quiet = true; // the setup page goes on in the same window
+    }
     return serve(o => {
       url = o;
       if (!quiet || test) open();

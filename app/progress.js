@@ -85,10 +85,7 @@
   el.setAttribute("role", "status");
   document.getElementById("stage").append(el);
   const label = { waiting: "waiting", working: "working", done: "finished", failed: "stopped" };
-  const nice = id => {
-    id = called(id || "");
-    return id && id[0].toUpperCase() + id.slice(1);
-  };
+  const nice = id => id ? id[0].toUpperCase() + id.slice(1) : "";
   function span(from, to) {
     const s = Math.max(0, Math.round((to - from) / 1000));
     const m = Math.floor(s / 60);
@@ -944,10 +941,7 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
     const T = make("tasks", "Tasks");
     const H = make("past", "History");
     lib.after(T, H);
-    const nice = id => {
-      id = called(id || "");
-      return id && id[0].toUpperCase() + id.slice(1);
-    };
+    const nice = id => id ? id[0].toUpperCase() + id.slice(1) : "";
     const cap = s => s.replace(/^./, c => c.toUpperCase());
     const remember = (k, v) => {
       try {
@@ -988,10 +982,10 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
       return cap(t.replace(/^in the .{2,40}? project,?\s*/i, "")) +
           (t.length > 80 && !/[.!?…]$/.test(t) ? "…" : "");
     }; // the office app cuts long titles
-    const owner = t => t.team ? "Both" : names[t.a];
+    const owner = t => t.team ? teamName(t) : names[t.a];
     function answered(t) { // the team reported back, but nobody has closed the task yet
       if (!t.posted || t.s !== "Posted") return false;
-      const ids = t.team ? recipients : [recipients[t.a]];
+      const ids = t.team ? teamOf(t).map(i => recipients[i]) : [recipients[t.a]];
       const got = ids.map(id => receipt(id, t.posted)).filter(Boolean);
       return got.some(e => e.state === "replied") && !got.some(e => e.state === "working");
     }
@@ -1003,7 +997,7 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
       const mine = tickets.map((t, i) => ({ t, i })).filter(({ t }) =>
         visibleRoom(t.r) &&
           (room < 0 || t.r === room) &&
-          (focusAgent < 0 || t.a === focusAgent || t.team) &&
+          (focusAgent < 0 || t.a === focusAgent || t.team && teamOf(t).includes(focusAgent)) &&
           (!q || matchText(q, [t.t, t.body, t.s, rooms[t.r], owner(t)])));
       const late = (a, b) => b.t.time.localeCompare(a.t.time);
       const out = { run, on, cur, needs: [], next: [], back: [], done: [], now: [] };
@@ -1062,7 +1056,9 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
 
     // ---- Tasks: drawing the page ----
     T.innerHTML =
-      '<div class=sTop><div><div class=eyebrow>Tasks</div><h2></h2></div><div class=pickers><input type=search aria-label="Find a task" placeholder="Find a task"><div class=seg role=group aria-label="View"><button type=button data-v=flow>Flow</button><button type=button data-v=list>List</button></div><select class=pr aria-label="Project"></select><select class=ow aria-label="Who"><option value=-1>Everyone</option><option value=0>AideOne</option><option value=1>AideTwo</option></select></div></div>' +
+      '<div class=sTop><div><div class=eyebrow>Tasks</div><h2></h2></div><div class=pickers><input type=search aria-label="Find a task" placeholder="Find a task"><div class=seg role=group aria-label="View"><button type=button data-v=flow>Flow</button><button type=button data-v=list>List</button></div><select class=pr aria-label="Project"></select><select class=ow aria-label="Who"><option value=-1>Everyone</option>' +
+        seated.map(i => '<option value=' + i + '>' + esc(names[i]) + '</option>').join('') +
+        '</select></div></div>' +
         '<div class=flow><canvas aria-hidden=true></canvas><div class="col next"></div><div class=mid></div><div class="col fin"></div></div><div class=list></div><div class=ask hidden></div>';
     const q = s => T.querySelector(s);
     const flow = q(".flow");
@@ -1314,14 +1310,14 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
               ? ["Mark done", "done", 1]
               : t.posted
               ? ["View replies", "replies", 1]
-              : ["Give to " + (t.team ? "both" : names[t.a]), "sendtask", 1]
+              : ["Give to " + (t.team ? teamName(t) : names[t.a]), "sendtask", 1]
           );
         if (kind === "back") acts.push(["View replies", "replies"]);
         if (shut && t.posted) acts.push(["View replies", "replies", 1]);
         if (!shut) {
           if (!t.team && kind !== "now") {
             if (!t.posted) acts.push(["Work together", "together"]);
-            acts.push(["Hand to " + names[1 - t.a], "handoff"]);
+            acts.push(["Hand to " + names[nextSeat(t.a)], "handoff"]);
           }
           if (t.s !== "Needs you" && t.s !== "Approved") acts.push(["Needs me", "review"]);
           if (kind !== "back") acts.push(["Mark done", "done"]);
@@ -1599,8 +1595,7 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
         !T.hidden &&
         !document.hidden &&
         !document.body.classList.contains("home-on") &&
-        !document.body.classList.contains("brain-full") &&
-        document.getElementById("discord")?.hidden !== false;
+        !document.body.classList.contains("brain-full");
     const c4 = (c, a) =>
       "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + a + ")";
     const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -2158,8 +2153,7 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
         !H.hidden &&
         !document.hidden &&
         !document.body.classList.contains("home-on") &&
-        !document.body.classList.contains("brain-full") &&
-        document.getElementById("discord")?.hidden !== false;
+        !document.body.classList.contains("brain-full");
     function flowPast(t) {
       if (!pastSeen() || calm && !glide) {
         ralive = false;
@@ -2497,9 +2491,11 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
       const hint = t => {
         nq(".note").textContent =
           t ||
-            (crew.has(0) && away(0)
-              ? "AideOne is back " + backAt(0) + ". Save it for later, or give it to AideTwo now."
-              : "");
+            ([...crew].filter(away).map(a =>
+              names[a] + " is back " + backAt(a) + ". Save it for later, or choose someone else.")[0] ||
+              (crew.size > 2
+                ? crew.size + " agents each do a part, so this uses about " + (crew.size + 2) + " turns."
+                : ""));
       };
       function fit() {
         what.classList.toggle("long", what.value.length > 58);
@@ -2528,13 +2524,13 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
           b.tabIndex = on ? 0 : -1;
         });
         if (!nq(".crew").firstChild)
-          nq(".crew").innerHTML = [1, 0].map(a =>
+          nq(".crew").innerHTML = [seated[1], seated[0], ...seated.slice(2)].map(a =>
             '<button type=button data-who="' +
               a +
               '" style="--c:' +
               tints[a] +
               '"><i aria-hidden=true>' +
-              faceOf(a) +
+              names[a][0] +
               "</i><span><b>" +
               names[a] +
               "</b><small></small></span></button>").join("");
@@ -2560,23 +2556,27 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
         let t = " " + said.trim().replace(/[.!\s]+$/, "") + " ";
         const plain = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "[^a-z0-9]*");
         t = t.replace(
-          /^\s*(hey |ok |okay )?(AideTwo|aidetwo|AideOne|aideone)?[,\s]*(please )?((make|add|create|start) (me )?)?(a |an )?(new )?task\s*(to|for|:|,)?\s+/i,
+          new RegExp(
+            "^\\s*(hey |ok |okay )?(" +
+              anyName +
+              ")?[,\\s]*(please )?((make|add|create|start) (me )?)?(a |an )?(new )?task\\s*(to|for|:|,)?\\s+",
+            "i"
+          ),
           (m, a, b, c, d, e, f, g, h, i) => i && i.toLowerCase() === "for" ? " for " : " "
         );
         const who =
-          /\b(both|everyone|you two|together)\b/i.test(t)
+          /\b(everyone|everybody|all of you)\b/i.test(t)
+            ? [...seated]
+            : /\b(both|you two|together)\b/i.test(t) && namedIn(t).length < 2
             ? [0, 1]
-            : /\b(AideOne|aideone)\b/i.test(t)
-            ? [0]
-            : /\b(AideTwo|aidetwo)\b/i.test(t)
-            ? [1]
+            : namedIn(t).length
+            ? namedIn(t)
             : null;
         const known = rooms
           .map((n, i) => [i, n])
           .filter(([i]) => visibleRoom(i))
           .flatMap(([i, n]) => {
-            const short = n;
-            return short === n ? [[i, n]] : [[i, n], [i, short]];
+            return [[i, n]];
           })
           .sort((a, b) => b[1].length - a[1].length);
         const hit = known.map(([i, n]) => [
@@ -2602,10 +2602,24 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
         if (who) {
           crew = new Set(who);
           t = t.replace(
-            /[,.]?\s*\b(and )?(give|hand|assign|send) (it|this|that) to (both|AideTwo|aidetwo|AideOne|aideone|everyone)( of you)?\b/i,
+            new RegExp(
+              "[,.]?\\s*\\b(and )?(give|hand|assign|send) (it|this|that) to (both|everyone|" +
+                anyName +
+                ")((,| and|, and) " +
+                anyName +
+                ")*( of you)?\\b",
+              "i"
+            ),
             " "
           ).replace(
-            /^\s*(have|ask|tell|get|let) (AideTwo|aidetwo|AideOne|aideone|both( of you)?|everyone) (to )?/i,
+            new RegExp(
+              "^\\s*(have|ask|tell|get|let) (both( of you)?|everyone|" +
+                anyName +
+                "((,| and|, and) " +
+                anyName +
+                ")*) (to )?",
+              "i"
+            ),
             " "
           );
         }
@@ -2685,12 +2699,13 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
         const cut = title.length > 120 ? title.slice(0, 117).replace(/\s+\S*$/, "") + "…" : title;
         const brief = [title === cut ? "" : title, extra].filter(Boolean).join("\n\n").slice(0, 2000);
         const both = crew.size > 1;
-        const a = both ? 1 : [...crew][0];
+        const a = [...crew][0];
         let id = "";
         try {
           if (start && both)
             id = (await api("task", {
               op: "team",
+              who: [...crew].sort((x, y) => x - y),
               r: pickRoom,
               brief: title + (extra ? "\n\n" + extra : "")
             })).result.id;
@@ -2720,7 +2735,9 @@ body.tuck #floorPanel:has(>.scr:not([hidden])) {
         i >= 0 && !start ? action("ticket", i) : action("taskscreen");
         tell(
           start
-            ? (both ? "AideTwo and AideOne have it." : names[a] + " has it.")
+            ? (both
+              ? [...crew].map(i => names[i]).join(", ").replace(/, ([^,]*)$/, " and $1") + " have it."
+              : names[a] + " has it.")
             : both
             ? "Saved. Press Work together on it when you are ready."
             : "Saved. Nothing starts until you give it to someone."

@@ -11,7 +11,7 @@ const projectList = (() => {
     )
       return data;
   } catch {}
-  return [['Studio', '#58caff']].map(([name, color]) => ({ name, color }));
+  return [{ name: 'Studio', color: '#58caff' }];
 })();
 // Queue records and notes use the full list's indices. Only the floor slots are compacted.
 const rooms = projectList.map(p => p.name);
@@ -20,11 +20,30 @@ const visibleRoom = i => ! !projectList[i] && !projectList[i].archived;
 const bayIds = rooms.flatMap((_, i) => i && visibleRoom(i) ? [i] : []);
 const bays = bayIds.length;
 const bayScale = Math.min(1, 3 / Math.max(1, bays));
-const names = ['AideOne', 'AideTwo'];
-const faces = ['FACE_ONE', 'FACE_TWO'];
-const faceOf = i => faces[i] ? '<img class=face alt="" src="' + faces[i] + '">' : names[i][0];
-const called = w => ({ aideone: 'AideOne', aidetwo: 'AideTwo', owner: 'OwnerName' })[w] || w;
-const tints = ['#c194ff', '#5affee'];
+// Everyone at the table. The first two come with the page; the rest of the team is in the page's own data. An agent that left
+// keeps its number, because old tasks and messages point at it.
+const crewList = JSON.parse($('meta[name=studio-team]').content);
+window.StudioIcons?.dress(crewList); // what was chosen on the Team page
+const seated = crewList.map((a, i) => i).filter(i => !crewList[i].off);
+const names = crewList.map(a => a.name);
+const faces = crewList.map(a => a.face || '');
+const everyoneWord = seated.length > 2 ? 'everyone' : 'both';
+const nextSeat = i => seated[(seated.indexOf(i) + 1) % seated.length];
+const teamOf = t => t.who || [0, 1];
+const teamName = t => teamOf(t).length === 2 && !t.who ? 'Both' : teamOf(t).map(i => names[i]).join(', ');
+// Which agents a sentence names, by number.
+const namedIn = text => seated.filter(i => new RegExp(
+  '(^|[^\\p{L}])(' + names[i] + '|' + crewList[i].id + ')(?![\\p{L}])',
+  'iu'
+).test(text));
+const anyName = '(?:' + [...seated.flatMap(i => [names[i], crewList[i].id])].join('|') + ')';
+// A picture of the owner's own goes first, then the figure from the Floor.
+const faceOf = i =>
+  faces[i]
+    ? '<img class=face alt="" src="' + faces[i] + '">'
+    : window.StudioIcons?.of(names[i], tints[i]) || names[i][0];
+const called = w => w === 'owner' ? 'OwnerName' : crewList.find(a => a.id === w)?.name || w;
+const tints = crewList.map(a => window.StudioFigures ? StudioFigures.pick(a.name, a.color).color : a.color);
 const points = rooms.map((_, i) =>
   i && visibleRoom(i) ? [(bayIds.indexOf(i) - (bays - 1) / 2) * 4 * bayScale, 0, -2.5] : [0, 0, 2.55]);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -100,8 +119,47 @@ let libMode = '';
 let libraryRoom = 0;
 let activeName = '';
 let jump = () => {};
+// The rooms in order: [group name, [room numbers]], those without a group first.
+const roomGroups = () => {
+  const by = new Map([['', []]]);
+  projectList.forEach((p, i) => {
+    if (!visibleRoom(i)) return;
+    const g = p.group || '';
+    if (!by.has(g)) by.set(g, []);
+    by.get(g).push(i);
+  });
+  return [...by].filter(([, l]) => l.length).sort(([a], [b]) => a.localeCompare(b));
+};
+const folded = new Set(
+  (() => {
+    try {
+      return JSON.parse(localStorage.getItem('rooms:folded')) || [];
+    } catch {
+      return [];
+    }
+  })()
+);
+function foldRooms(g) {
+  folded.has(g) ? folded.delete(g) : folded.add(g);
+  try {
+    localStorage.setItem('rooms:folded', JSON.stringify([...folded]));
+  } catch {}
+  side();
+}
+document.addEventListener('click', e => {
+  const g = e.target.closest?.('.roomGroup');
+  if (g) foldRooms(g.dataset.group);
+});
+document.addEventListener('keydown', e => {
+  const g = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.roomGroup');
+  if (!g) return;
+  e.preventDefault();
+  const name = g.dataset.group;
+  foldRooms(name);
+  [...document.querySelectorAll('.roomGroup')].find(x => x.dataset.group === name)?.focus();
+});
 function side() {
-  $('#roomlist').innerHTML = rooms.map((r, i) =>
+  const roomRow = (r, i) =>
     visibleRoom(i)
       ? bt(
         dot(i) +
@@ -116,7 +174,21 @@ function side() {
         i,
         room === i ? 'on' : ''
       )
-      : '').join('');
+      : '';
+  // Rooms without a group come first. A group folds away with a tap; the room you are in always shows.
+  $('#roomlist').innerHTML = roomGroups().map(([g, list]) =>
+    !g
+      ? list.map(i => roomRow(rooms[i], i)).join('')
+      : '<div class=roomGroup role=button tabindex=0 data-group="' +
+        esc(g) +
+        '" aria-expanded=' +
+        !folded.has(g) +
+        '>' +
+        esc(g) +
+        '<span>' +
+        list.length +
+        '</span></div>' +
+        list.filter(i => !folded.has(g) || i === room).map(i => roomRow(rooms[i], i)).join('')).join('');
   const manager = $('#rail .link[data-a=addproject]');
   manager.hidden = bayIds.length >= 6 && !window.Workspace?.projects;
   manager.textContent = bayIds.length >= 6 ? 'Manage projects' : '＋ Add project';
@@ -131,8 +203,8 @@ function side() {
   }
   tag.textContent = current() > 0 ? 'Project · ' + rooms[current()] : '';
   $('#msg').placeholder = current() > 0 ? 'Message about ' + rooms[current()] + '…' : 'Write to the office…';
-  $('#team').innerHTML = names.map((n, i) => bt(
-    '<span class=avatar style="--t:' + tints[i] + '">' + faceOf(i) + '</span>' + n + icon('chat'),
+  $('#team').innerHTML = seated.map(i => bt(
+    '<span class=avatar style="--t:' + tints[i] + '">' + faceOf(i) + '</span>' + names[i] + icon('chat'),
     'direct',
     i
   )).join('');
@@ -262,7 +334,7 @@ function together(t) {
       '\n' +
       names[t.a] +
       ' leads. ' +
-      names[1 - t.a] +
+      names[nextSeat(t.a)] +
       ', coordinate a separate part and review the result together. Confirm ownership before editing.\n' +
       t.body;
   teamDraft = $('#msg').value;
@@ -1144,11 +1216,15 @@ let lastSeen = '';
 let newPosts = 0;
 let first = true;
 let expires;
+let tags = { notes: '', log: '' };
 async function sync() {
   let seq = ++serial;
   try {
-    let st = await api('state');
+    let st = await api('state?notes=' + tags.notes + '&log=' + tags.log);
     if (seq !== serial) return;
+    if (!st.notes) st.notes = notes;
+    if (!st.log) st.log = log;
+    tags = { notes: st.notesTag || '', log: st.logTag || '' };
     let oldNotes = JSON.stringify(notes);
     let before = log[0]?.name;
     if (
@@ -1229,9 +1305,10 @@ function excerpt(text, id, limit) {
   if (!body) return '';
   const preview = body.slice(0, limit).split('\n').slice(0, limit > 200 ? 6 : 3).join('\n').trimEnd();
   const long = preview.length < body.length;
+  const tidy = !long || /\s/.test(body[preview.length]) ? preview : preview.replace(/\s+\S*$/, '');
   const full = expanded.has(id);
   return '<div class=prose>' +
-      richText(long && !full ? preview + '…' : body) +
+      richText(long && !full ? tidy + ' …' : body) +
       '</div>' +
       (long
         ? '<button class="link expand" data-a=expand data-key="' +
@@ -1258,7 +1335,7 @@ function card(t, i) {
   const review = t.s === 'Needs you';
   const done = t.s === 'Done';
   const id = 'task-' + t.id;
-  const lead = t.team ? 'Both' : names[t.a];
+  const lead = t.team ? teamName(t) : names[t.a];
   const extra = [bt(t.pin ? 'Unpin' : 'Pin', 'pin', i, 'light')];
   let main;
   if (done) main = bt('Decision log', 'decisions', t.r, 'light');
@@ -1329,7 +1406,10 @@ function renderTasks() {
     visibleRoom(t.r) && (room < 0 || room === t.r) && (focusAgent < 0 || focusAgent === t.a || t.team);
   const matches = t =>
     !filtering ||
-      matchText(query, [t.t, t.body, t.s, rooms[t.r], t.team ? 'both AideOne AideTwo' : names[t.a]]);
+      matchText(
+        query,
+        [t.t, t.body, t.s, rooms[t.r], t.team ? 'both ' + teamOf(t).map(i => names[i]).join(' ') : names[t.a]]
+      );
   const all = tickets.map((t, i) => [t, i]).filter(([t]) => inScope(t) && matches(t));
   const tests = [s => s !== 'Done', s => s === 'Needs you', s => s === 'Handoff', s => s === 'Done'];
   const rows = all.filter(([t]) => tests[tab](t.s)).sort(([x], [y]) =>
@@ -1420,7 +1500,8 @@ $('#taskOwner').onchange = e => {
   $('#taskList').scrollTop = 0;
 };
 function portrait(i) {
-  if (faces[i]) return '<span class=orb style="--t:' + tints[i] + '">' + faceOf(i) + '</span>';
+  if (faces[i] || window.StudioIcons?.of(names[i], tints[i]))
+    return '<span class=orb style="--t:' + tints[i] + '">' + faceOf(i) + '</span>';
   return '<span class=orb style="--t:' +
       tints[i] +
       '"><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8"><path d="' +
@@ -1429,7 +1510,8 @@ function portrait(i) {
 }
 function paint() {
   side();
-  $('#agents').innerHTML = names.map((n, i) => {
+  $('#agents').innerHTML = seated.map(i => {
+    const n = names[i];
     let s = signals[i];
     return bt(
       portrait(i) +
@@ -1448,6 +1530,7 @@ function paint() {
       i
     );
   }).join('');
+  [...$('#agents').children].forEach((el, k) => el.style.setProperty('--accent', tints[seated[k]]));
   document.querySelectorAll('#labels .label').forEach(el => el.classList.toggle(
     'active',
     room === +el.dataset.i
@@ -1496,7 +1579,13 @@ function form() {
     '<form><label>Task<input required maxlength=120 name=title placeholder="What needs doing?"></label><label>Project<select name=room>' +
       options(rooms, current()) +
       '</select></label><label>Owner<select name=person>' +
-      options(names, Math.max(0, focusAgent)) +
+      seated.map(i =>
+        '<option value=' +
+          i +
+          (i === Math.max(0, focusAgent) ? ' selected' : '') +
+          '>' +
+          esc(names[i]) +
+          '</option>').join('') +
       '</select></label><label>Brief<textarea name=brief maxlength=2000 placeholder="Outcome, constraints and relevant files"></textarea></label><button class=primary>Save task</button><p class=sub>Queue locally first. Choose Post on the card to send it to the shared Handoffs room.</p></form>'
   );
   $('dialog form').onsubmit = e => {
@@ -1530,7 +1619,7 @@ function historyRows(rows) {
 }
 function showHistory() {
   let rows = log
-    .map(p => ({ time: p.time, label: roomsOffice[p.room] + ' · ' + called(p.who), body: p.body }))
+    .map(p => ({ time: p.time, label: roomsOffice[p.room] + ' · ' + p.who, body: p.body }))
     .concat(
       record.map(e => ({
         time: e.time,
@@ -1557,7 +1646,17 @@ let voiceTimer;
 let threadKey = '';
 let dictConsent = false;
 const voice = window.OfficeVoice;
-const recipients = ['aideone', 'aidetwo'];
+const recipients = crewList.map(a => a.id);
+{
+  const opt = (v, n) => '<option value="' + v + '">' + esc(n) + '</option>';
+  $('#taskOwner').innerHTML = opt(-1, 'Everyone') + seated.map(i => opt(i, names[i])).join('');
+  $('#to').innerHTML =
+    opt('both', seated.length > 2 ? 'Everyone' : 'Both') +
+      seated.map(i => opt(recipients[i], names[i])).join('') +
+      opt('none', 'Room only');
+  $('#messageFrom').innerHTML =
+    opt('', 'Everyone') + opt('owner', 'OwnerName') + crewList.map(a => opt(a.id, a.name)).join('');
+}
 const statusNames = {
   working: 'Working',
   replied: 'Replied',
@@ -1573,7 +1672,7 @@ function receipt(id, post) {
 }
 function ticketReceipt(t) {
   return recipients.map((id, i) => {
-    if (!t.team && i !== t.a) return '';
+    if (t.team ? !teamOf(t).includes(i) : i !== t.a) return '';
     const ev = receipt(id, t.posted);
     if (!ev) return '';
     const current = ev.state === 'working' && Date.now() - Date.parse(ev.since) < 900000;
@@ -1606,9 +1705,9 @@ function address(raw) {
   const to = [];
   let body = raw.trim();
   while (true) {
-    const m = body.match(/^@(AideOne|aideone|AideTwo|aidetwo|owner)\b[\s,:]*/i);
-    if (!m) break;
-    const name = m[1].toLowerCase();
+    const m = body.match(/^@([a-z]+)\b[\s,:]*/i);
+    const name = m && m[1].toLowerCase();
+    if (!m || !['owner', 'any', ...recipients].includes(name)) break;
     if (!to.includes(name)) to.push(name);
     body = body.slice(m[0].length);
   }
@@ -1631,7 +1730,7 @@ function messageRows(list) {
     const separator = day !== lastDay ? '<div class=day>' + esc(day) + '</div>' : '';
     lastDay = day;
     const { body, to } = address(p.body);
-    const dest = to.map(k => names[recipients.indexOf(k)] || 'OwnerName');
+    const dest = to.map(k => k === 'any' ? 'whoever is free' : called(k));
     const chips = dest.length ? '<span class=dest>To ' + esc(dest.join(' + ')) + '</span>' : '';
     return separator +
         '<article data-post="' +
@@ -1701,7 +1800,7 @@ function chatFeed(force = false) {
   const list = log.filter(p =>
     p.room === currentRoom &&
       (!who || who === p.who) &&
-      (!query || matchText(query, [p.body, called(p.who), rooms[p.r]]))).reverse();
+      (!query || matchText(query, [p.body, p.who, rooms[p.r]]))).reverse();
   const key = JSON.stringify([currentRoom, query, who, list.map(p => p.name)]);
   const box = $('#chatlog');
   const low = force || box.scrollHeight - box.clientHeight - box.scrollTop < 65;
@@ -1839,7 +1938,7 @@ async function sendDraft(spoken = false) {
   $('#messageFind').value = '';
   $('#messageFrom').value = '';
   if (spoken && session && session === call) {
-    waiting = { ids: to === 'both' ? recipients : [to], post: sent };
+    waiting = { ids: to === 'both' ? seated.map(i => recipients[i]) : [to], post: sent };
     voiceTimer = setTimeout(() => endVoice('No confirmed reply in two minutes. Check the room.'), 120000);
   }
   await sync();
@@ -1864,7 +1963,7 @@ function voicePanel() {
         ? bt('Start voice and auto-send', 'startvoice', 0, 'primary')
         : '<p class=related>' +
           (!host
-            ? 'Waiting for the desktop host update. Dictation works independently.'
+            ? 'Not ready yet. Dictation works on its own.'
             : currentTo === 'none'
             ? 'Choose a teammate first.'
             : $('#msg').value.trim()
@@ -1984,7 +2083,7 @@ function capture(b) {
   let r = p.r < 0 ? current() : p.r;
   edit(r, -1, 'Message ' + p.name.split('_')[0] + ' ' + p.who + ' ' + p.room);
   $('#md').value =
-    p.body + '\n\n— ' + called(p.who) + ' · ' + roomsOffice[p.room] + ' · ' + fmt(p.time) + '\n#office';
+    p.body + '\n\n— ' + p.who + ' · ' + roomsOffice[p.room] + ' · ' + fmt(p.time) + '\n#office';
 }
 const locate = (r, title) => notes.findIndex(n => n.r === r && n.title.toLowerCase() === title.toLowerCase());
 function links(n) {
@@ -2216,7 +2315,7 @@ function palette() {
     ...rooms.flatMap((r, i) => visibleRoom(i) ? [[r, 'room', i, 'Project']] : []),
     ...tickets.map((t, i) => [t.t, 'ticket', i, rooms[t.r] + ' · ' + t.s]),
     ...notes.map((n, i) => [n.title, 'note', i, rooms[n.r] + ' · Note', n.text]),
-    ...log.map((p, i) => [p.body.slice(0, 75), 'postview', i, called(p.who) + ' · ' + fmt(p.time), p.body])
+    ...log.map((p, i) => [p.body.slice(0, 75), 'postview', i, p.who + ' · ' + fmt(p.time), p.body])
   ];
   popup(
     'Search office',
@@ -2472,7 +2571,7 @@ function action(a, i = 0, b) {
       if (log[i]) openThread(log[i].room, log[i].name);
       return;
     case 'direct':
-      currentTo = names[i].toLowerCase();
+      currentTo = recipients[i];
       openThread('main');
       return;
     case 'postmsg':
@@ -2489,7 +2588,7 @@ function action(a, i = 0, b) {
     case 'help':
       popup(
         'How the studio works',
-        '<h3>Activity</h3><p>Locations reflect dated desk reports or project names in shared posts. A task in the queue is not proof of activity. Explicit desk status expires after 15 minutes. Unknown means there is no recent confirmed signal.</p><h3>Delivery</h3><p>Use Mic check to choose an input and set spoken replies. Dictation creates a draft. Voice turns send after a pause when enabled. The desktop host owns assistant delivery and phone sync. A saved post is not a delivery receipt. If a reply is missing, open Your setup and check that the AI account is signed in.</p><h3>Work queue</h3><p>Tasks on the left opens the full task screen. The arrow on the right edge opens the small drawer. Task in the command bar posts to both assistants. Ask sends a question. New task saves it for later, and nothing starts until you give it to someone. Click any task for its buttons. Decisions record your choice in the project log. They do not authorize or execute external actions.</p><h3>Knowledge</h3><p>Each project has its own Markdown folder under office/studio-data. Use [[Note title]], #tags or attachments. Ctrl K searches your office. No private chat import.</p>'
+        '<h3>Activity</h3><p>Locations reflect dated desk reports or project names in shared posts. A task in the queue is not proof of activity. Explicit desk status expires after 15 minutes. Unknown means there is no recent confirmed signal.</p><h3>Delivery</h3><p>Use Mic check to choose an input and set spoken replies. Dictation creates a draft. Voice turns send after a pause when enabled. A saved post is not a delivery receipt. If a reply is missing, open Personalize and check that the AI account is signed in.</p><h3>Work queue</h3><p>Tasks on the left opens the full task screen. The arrow on the right edge opens the small drawer. Task in the command bar goes to the team. Ask sends a question. New task saves it for later, and nothing starts until you give it to someone. Click any task for its buttons. Decisions record your choice in the project log. They do not authorize or execute external actions.</p><h3>Knowledge</h3><p>Each project has its own Markdown folder under office/studio-data. Use [[Note title]], #tags or attachments. Ctrl K searches your office. No private chat import.</p>'
       );
       return;
     case 'sendtask': {
@@ -2498,10 +2597,10 @@ function action(a, i = 0, b) {
       popup(
         'Post to Handoffs?',
         '<p>As OwnerName · @' +
-          names[t.a].toLowerCase() +
+          recipients[t.a] +
           '</p><p class=msg>' +
           esc('[' + rooms[t.r] + '] ' + t.t + '\n' + t.body) +
-          '</p><p class=sub>Visible to the shared office and its existing sync destinations.</p><button id=confirm class=primary>Post task</button>'
+          '</p><p class=sub>Everyone on the team can see it.</p><button id=confirm class=primary>Post task</button>'
       );
       $('#confirm').onclick = () => run(async () => {
         await api('task', { id, version, op: 'post' });
@@ -2588,8 +2687,9 @@ document.addEventListener('visibilitychange', () => {
   const stageEl = document.querySelector("#stage");
   if (!stageEl || typeof api !== "function") return;
   const V = window.OfficeVoice;
-  const team = ["aideone", "aidetwo"];
-  const label = { aideone: "AideOne", aidetwo: "AideTwo", owner: "OwnerName" };
+  const team = seated.map(i => recipients[i]);
+  const label = Object.fromEntries([["owner", "OwnerName"], ...crewList.map(a => [a.id, a.name])]);
+  const crewWord = seated.length > 2 ? "the team" : names.slice(0, 2).join(" and ");
   let mode = "ask";
   let cmdMic = null;
   let lastTask = null;
@@ -2602,7 +2702,7 @@ document.addEventListener('visibilitychange', () => {
   el.innerHTML =
     '<div class=run aria-live=polite><div class=steps></div><div class=what></div></div>' +
       '<form><button type=button class=orb title="Speak" aria-label="Speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
-      '<input maxlength=4000 aria-label="Tell AideOne and AideTwo what you need" autocomplete=off>' +
+      '<input maxlength=4000 aria-label="Tell the team what you need" autocomplete=off>' +
       '<div class=mode role=group aria-label="How to send"><button type=button data-m=task title="They plan it, do it and report back">Task</button><button type=button data-m=ask title="Send a question to the main floor">Ask</button></div>' +
       '<button class=go>Send</button></form><div role=status class=cmdhint></div>';
   stageEl.after(el);
@@ -2623,7 +2723,7 @@ document.addEventListener('visibilitychange', () => {
       b.classList.toggle("on", b.dataset.m === m);
       b.setAttribute('aria-pressed', b.dataset.m === m);
     });
-    input.placeholder = m === 'task' ? 'Give AideOne and AideTwo a task…' : 'Ask AideOne and AideTwo…';
+    input.placeholder = m === 'task' ? 'Give ' + crewWord + ' a task…' : 'Ask ' + crewWord + '…';
     q('.go').textContent = m === 'task' ? 'Start task' : 'Send';
   }
   el.querySelectorAll(".mode button").forEach(b =>
@@ -2636,7 +2736,7 @@ document.addEventListener('visibilitychange', () => {
   const idleHint = () =>
     rooms[current()] +
       ' · ' +
-      (mode === 'task' ? 'Task for both · Handoffs' : 'Ask both · Main floor') +
+      (mode === 'task' ? 'Task · Handoffs' : 'Ask ' + everyoneWord + ' · Main floor') +
       ' · Enter to send';
   window.addEventListener('studio-context', () => {
     if (!cmdMic && !posting && hint.dataset.context !== String(current())) {

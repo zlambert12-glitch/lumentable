@@ -1,4 +1,4 @@
-// The studio floor, drawn with three.js: a dark room, a table, the two assistants, and the current project as a hologram.
+// The studio floor, drawn with three.js: a dark room, a table, the team's figures around it, and the current project as a hologram.
 // While a project is worked on, its hologram is taken apart and rebuilt. Work has six looks in shuffled order: weld, print,
 // drones, blocks, arc and weave. The walls show lines of the project's own code, sent by builds.cjs.
 // Loads after studio.js and before home.js.
@@ -8,6 +8,8 @@
   if (typeof THREE === "undefined" || !stage || typeof jump !== "function") return;
   const T = THREE;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // A phone, upright or sideways, draws fewer pixels: it saves battery, and on a small sharp screen it looks the same.
+  const pocket = matchMedia("(max-width:760px),(max-height:520px) and (pointer:coarse)").matches;
   const N = 8600;
   const lookOf = n => {
     const r = rooms.indexOf(n);
@@ -73,8 +75,8 @@
   padding:4px 10px;
   box-shadow:none
 }
-#stage .seat { text-shadow:0 0 8px #030812,0 0 4px #030812 }
-#stage .seat small { display:block; font-size:12.5px; color:#86a5c3 }
+#stage .seat { white-space:nowrap; text-shadow:0 0 8px #030812,0 0 4px #030812 }
+#stage .seat small { display:block; font-size:12.5px; color:#a3bfd9 }
 #stage .seat:hover { text-shadow:0 0 14px var(--c) }
 #stage .seat.live small { color:var(--c) }
 #stage .picks {
@@ -97,6 +99,16 @@
   cursor:pointer;
   padding:0
 }
+#stage .picks button.set {
+  width:auto;
+  padding:0 9px;
+  font:400 12.5px Bahnschrift,'Segoe UI',sans-serif;
+  letter-spacing:.5px;
+  color:#8fb3d2;
+  white-space:nowrap
+}
+#stage .picks button.set:hover { color:#fff; text-shadow:0 0 14px #43e8ff }
+#stage .picks button.set:before { display:none }
 #stage .picks button:before {
   content:"";
   position:absolute;
@@ -341,7 +353,7 @@
     return;
   }
   gl.setClearColor(0x050914, 1);
-  gl.setPixelRatio(Math.min(2, Math.max(1.25, devicePixelRatio || 1)));
+  gl.setPixelRatio(Math.min(pocket ? 1.5 : 2, Math.max(1.25, devicePixelRatio || 1)));
   const S = new T.Scene();
   const cam = new T.PerspectiveCamera(36, 1, .1, 200);
   S.fog = new T.Fog(0x050914, 17, 42);
@@ -396,8 +408,8 @@
     m.rotation.x = -Math.PI / 2;
     return m;
   };
-  const colorOne = "#c194ff";
-  const colorTwo = "#5affee";
+  const colorOne = tints[0];
+  const colorTwo = tints[1];
   const light = {
     tint: { value: new T.Color("#58caff") },
     t: { value: 0 },
@@ -1498,17 +1510,65 @@ void main() {
 `
     })
   );
-  const seats = [["AideOne", colorOne, -4.9, -1.2, 0], ["AideTwo", colorTwo, 4.9, -1.2, 1]].map((
-    [name, color, x, z, i]
+  // The first two have their places left and right. Everyone else sits behind the table between them, four in a row and then
+  // three in the gaps of that row, each row a little higher, so every face stays in view.
+  const more = seated.filter(i => i > 1);
+  const round = [];
+  for (let row = 0; more.length; row++) {
+    const group = more.splice(0, row % 2 ? 3 : 4);
+    const step = Math.min(row, 6);
+    group.forEach((i, slot) => {
+      const k = group.length;
+      const u =
+        row % 2
+          ? (k === 3 ? slot - 1 : k === 2 ? slot * 2 - 1 : 0) * .667
+          : k === 1
+          ? .8
+          : k === 2
+          ? slot * 1.6 - .8
+          : slot / (k - 1) * 2 - 1;
+      const r = 6.7 + step * 1.7;
+      round.push([
+        names[i],
+        tints[i],
+        u * (3.9 + step * .45),
+        -r + Math.abs(u) * .9 + .4,
+        i,
+        k > 2 || row ? .86 : .95,
+        step
+      ]);
+    });
+  }
+  const SHAPE_Y = 3.55;
+  const seats = [[names[0], colorOne, -4.9, -1.2, 0], [names[1], colorTwo, 4.9, -1.2, 1], ...round].map((
+    [name, color, x, z, i, size = 1, row = 0]
   ) => {
+    const up = row * 1.35;
     const f = glass(body, color);
-    f.position.set(x, 2.35, z);
+    f.position.set(x, 2.35 - (1 - size) * 1.3 + up, z);
     f.rotation.y = Math.atan2(-x, 3 - z);
-    f.scale.setScalar(1.22);
+    f.scale.setScalar(1.22 * size);
     f.material.side = T.DoubleSide;
     S.add(f);
     const spot = rays(new T.CylinderGeometry(1.5, 1.14, 2.9, 72, 1, true), color, .2);
-    spot.position.set(x, 1.66, z);
+    spot.position.set(x, 1.66 + up, z);
+    spot.scale.set(size, 1, size);
+    if (i > 1) { // a pad of light of their own under the ones who joined
+      const pad = new T.Mesh(
+        new T.RingGeometry(1.0 * size, 1.09 * size, 72),
+        new T.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: .75,
+          side: T.DoubleSide,
+          depthWrite: false,
+          blending: T.AdditiveBlending
+        })
+      );
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(x, .24 + up, z);
+      S.add(pad);
+    }
     const el = document.createElement("button");
     el.type = "button";
     el.className = "seat";
@@ -1516,7 +1576,44 @@ void main() {
     el.innerHTML = "<span>" + name + "</span><small></small>";
     stage.append(el);
     el.onclick = () => action("person", i);
-    const seat = { name, i, f, spot, el, base: f.position.clone(), lit: 0, face: null };
+    const seat = {
+      name,
+      i,
+      id: recipients[i],
+      color: new T.Color(color),
+      up,
+      size,
+      f,
+      spot,
+      el,
+      base: f.position.clone(),
+      lit: 0,
+      face: null
+    };
+    if (window.StudioFigures) {
+      try {
+        const mine = StudioFigures.pick(name, color);
+        seat.shape = StudioFigures.make(T, mine.look, color, mine.mood);
+        seat.shapeY = (i < 2 ? SHAPE_Y : 3.5) + up;
+        // Two agents at the back stand between the brain and the front seats, so all four make room: the brain is widest when it
+        // faces you. A phone has less space, so the back two are smaller there.
+        const aside = n => x + Math.sign(x) * n;
+        seat.shapeAt =
+          round.length !== 2
+            ? () => [x, i < 2 ? 1 : .86 * size]
+            : i < 2
+            ? () => [aside(.35), 1]
+            : narrow => narrow ? [aside(0), .5] : [aside(.62), .56];
+        seat.shape.group.scale.setScalar(seat.shapeAt(false)[1]);
+        seat.shape.group.position.set(x, seat.shapeY, z);
+        S.add(seat.shape.group);
+        f.visible = false;
+        return seat;
+      } catch (e) {
+        console.warn("The figure could not be made:", e.message);
+        seat.shape = null;
+      }
+    }
     if (faces[i]) {
       const im = new Image();
       im.onload = () => {
@@ -1533,10 +1630,11 @@ void main() {
         map.minFilter = T.LinearFilter;
         map.generateMipmaps = false;
         const p = portrait(map, color);
-        p.scale.setScalar(3.2);
-        p.position.set(x, 3.05, z);
+        p.scale.setScalar(3.2 * size);
+        p.position.set(x, 3.05 - (1 - size) * 1.6 + up, z);
         S.add(p);
         seat.face = p;
+        seat.faceY = p.position.y - .1;
         f.visible = false;
       };
       im.src = faces[i];
@@ -1549,10 +1647,7 @@ void main() {
   const saves = new Map();
   const FRESH = 150000;
   const STALE = 3.5 * 3600e3;
-  const nameOf = id => {
-    id = called(id || "");
-    return id && id[0].toUpperCase() + id.slice(1);
-  };
+  const nameOf = id => id ? id[0].toUpperCase() + id.slice(1) : "";
   function runRoom(run) {
     const t = tickets.find(t => t.id === run.task || t.posted === run.post);
     if (t) return t.r;
@@ -1577,10 +1672,10 @@ void main() {
         save: recent
       };
     // The task runner also writes "Working | Studio | Answering ..." for plain chat. That is not building.
-    const who = ["aideone", "aidetwo"].filter((id, i) => {
+    const who = seated.filter(i => {
       const s = signals[i];
       return s && s.state === "Working" && s.r === r && !/\|\s*answering\b/i.test(s.body || "");
-    });
+    }).map(i => recipients[i]);
     return who.length || recent ? { phase: "work", who, save: recent } : null;
   }
   const ago = t => {
@@ -1682,7 +1777,7 @@ void main() {
     float r = length(u.xy);
     core = exp(-r*r*46.);
     a = core+pow(max(0., 1.-r), 3.)*.5;
-} else {
+}  else {
     float d = abs(u.x);
     core = exp(-d*d*42.);
     a = core+pow(max(0., 1.-d), 3.)*.3;
@@ -2759,13 +2854,13 @@ void main() {
       }
     flows.forEach((q, i) => {
       const s = seats[i];
-      const on = live && !calm && b.who.includes(s.name.toLowerCase());
+      const on = live && !calm && b.who.includes(s.id);
       q.k += ((on ? 1 : 0) - q.k) * k;
       q.d.visible = q.k > .01;
       if (!q.d.visible) return;
       const a = q.d.geometry.getAttribute("position");
       const c = q.d.geometry.getAttribute("color");
-      const t = light[i ? "tintTwo" : "tintOne"].value;
+      const t = s.color;
       for (let n = 0; n < FL; n++) {
         const u = (n / FL + clock * .32) % 1;
         const v = 1 - u;
@@ -2865,6 +2960,7 @@ void main() {
         : "";
   };
   let onTable = 0;
+  let openSet = "";
   function show(name, color, line2) {
     if (current3 !== name) {
       from = pos.array.slice();
@@ -2900,27 +2996,51 @@ void main() {
     show(rooms[onTable], colors[onTable], onTable ? first(onTable) : "Pick a project below");
   }
   function marks() {
-    const list = rooms.map((n, r) => [n, r]).filter(([, r]) => visibleRoom(r));
-    const sig = list.map(([n, r]) => n + colors[r]).join() + onTable;
+    // With many rooms the dots show one group at a time, and the other groups wait as names beside them.
+    const sets = roomGroups().filter(([, l]) => l.length);
+    const many = sets.reduce((n, [, l]) => n + l.length, 0) > 14 && sets.length > 1;
+    const mine = projectList[onTable]?.group || "";
+    if (onTable && mine !== openSet) openSet = mine;
+    if (!sets.some(([g]) => g === openSet)) openSet = "";
+    const list = sets
+      .filter(([g]) => !many || g === openSet || !g)
+      .flatMap(([g, l]) => many && !g && openSet ? l.filter(r => !r) : l)
+      .map(r => [rooms[r], r]);
+    const sig =
+      list.map(([n, r]) => n + colors[r]).join() + onTable + many + openSet + sets.map(([g]) => g).join();
     if (picks.dataset.sig === sig) return;
     picks.dataset.sig = sig;
-    picks.innerHTML = list.map(([n, r]) =>
-      '<button type=button data-r=' +
-        r +
-        ' class="' +
-        (r === onTable ? "on" : "") +
-        '" style="--c:' +
-        colors[r] +
-        '" aria-label="' +
-        esc(n) +
-        '"><span>' +
-        esc(n) +
-        "</span></button>").join("");
+    picks.innerHTML =
+      list.map(([n, r]) =>
+        '<button type=button data-r=' +
+          r +
+          ' class="' +
+          (r === onTable ? "on" : "") +
+          '" style="--c:' +
+          colors[r] +
+          '" aria-label="' +
+          esc(n) +
+          '"><span>' +
+          esc(n) +
+          "</span></button>").join("") +
+        (many
+          ? "<i></i>" +
+            sets
+              .filter(([g]) => g !== openSet)
+              .map(([g]) =>
+                '<button type=button class=set data-set="' + esc(g) + '">' + esc(g || "Other") + "</button>")
+              .join("")
+          : "");
   }
   picks.addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b) return;
     e.stopPropagation();
+    if (b.dataset.set !== undefined) {
+      openSet = b.dataset.set;
+      if (onTable) onTable = 0;
+      return action("home"), marks();
+    }
     const r = +b.dataset.r;
     r ? action("room", r) : action("home");
   });
@@ -3018,6 +3138,22 @@ void main() {
       wt = Math.max(-.12, Math.min(.5, drag[3] + (e.clientY - drag[1]) * .003));
     }
   };
+  // The figures notice the pointer, wherever it is on the page
+  addEventListener(
+    "pointermove",
+    e => {
+      const r = canvas.getBoundingClientRect();
+      if (r.width)
+        for (const s of seats)
+          if (s.shape)
+            s.shape.watch(
+              cam,
+              (e.clientX - r.left) / r.width * 2 - 1,
+              1 - (e.clientY - r.top) / r.height * 2
+            );
+    },
+    { passive: true }
+  );
   canvas.onpointerup = canvas.onpointercancel = () => drag = null;
   canvas.addEventListener(
     "wheel",
@@ -3166,9 +3302,13 @@ void main() {
     if (g.w !== w || g.h !== h) {
       g.w = w;
       g.h = h;
+      g.done = false;
       g.src.setSize(Math.ceil(w / 3), Math.ceil(h / 3));
       for (const [x, y, d] of g.a) for (const t of [x, y]) t.setSize(Math.ceil(w / d), Math.ceil(h / d));
     }
+    if (pocket && (g.odd = !g.odd) && g.done)
+      return layGlow(k); // a phone renews the glow every other picture
+    g.done = true;
     gl.setClearColor(0, 1);
     cam.layers.set(1);
     gl.setRenderTarget(g.src);
@@ -3188,6 +3328,10 @@ void main() {
       }
     gl.setRenderTarget(null);
     gl.setClearColor(0x050914, 1);
+    layGlow(k);
+  }
+  function layGlow(k) {
+    const g = wash;
     g.lay.uniforms.k.value = k;
     g.q.material = g.lay;
     gl.autoClear = false;
@@ -3360,30 +3504,49 @@ void main() {
     dust.rotation.y = clock * .008;
     dust.position.y = Math.sin(clock * .11) * .3;
     for (const s of seats) {
-      const a = host && host.agents && host.agents[s.name.toLowerCase()];
+      const a = host && host.agents && host.agents[s.id];
       const live = ! !a && a.state === "working";
       s.lit += ((live ? 1 : 0) - s.lit) * k;
       s.f.position.y = s.base.y + Math.sin(clock * .9 + s.base.x) * .035;
       s.f.material.uniforms.t.value = clock + s.i * 2;
       s.f.material.uniforms.k.value = 1.05 + s.lit * (.55 + .2 * Math.sin(clock * 3.4));
       s.spot.material.uniforms.o.value = .2 + s.lit * .22;
-      light[s.i ? "sl" : "cl"].value = s.lit;
+      if (s.i < 2) light[s.i ? "sl" : "cl"].value = s.lit;
+      if (s.shape) {
+        const g = s.shape.group;
+        const [gx, gs] = s.shapeAt(cam.aspect < 1);
+        g.position.x = gx;
+        if (s.i > 1)
+          s.base.x = gx; // the name and the words go along
+        g.scale.setScalar(gs);
+        g.position.y = s.shapeY + Math.sin(clock * .9 + s.base.x) * .07;
+        g.rotation.y = Math.atan2(cam.position.x - s.base.x, cam.position.z - s.base.z) * .85;
+        s.shape.tick(clock, s.lit);
+      }
       if (s.face) {
-        s.face.position.y = 2.95 + Math.sin(clock * .9 + s.base.x) * .035;
+        s.face.position.y = s.faceY + Math.sin(clock * .9 + s.base.x) * .035;
         s.face.rotation.y = Math.atan2(cam.position.x - s.base.x, cam.position.z - s.base.z) * .8;
         s.face.material.uniforms.t.value = clock + s.i * 2;
         s.face.material.uniforms.k.value = .72 + s.lit * (.38 + .1 * Math.sin(clock * 3.4));
       }
       out.copy(s.base);
-      out.x *= 1.14;
-      out.y = .3;
+      if (s.i < 2) out.x *= 1.14;
+      out.y = s.i < 2 ? .3 : .5 + s.up;
       out.project(cam);
       const x = (out.x + 1) * .5 * w;
       const y = (1 - out.y) * .5 * h;
       s.el.hidden = out.z > 1 || x < 20 || x > w - 20;
-      s.el.style.left = x.toFixed(1) + "px";
+      const half = Math.min(w / 4, s.el.offsetWidth / 2 + 4);
+      s.el.style.left = Math.max(half, Math.min(w - half, x)).toFixed(1) + "px";
       s.el.style.top = y.toFixed(1) + "px";
-      const word = live ? "Working" : a && a.state === "failed" ? "Could not answer" : "Standing by";
+      const word =
+        live
+          ? "Working"
+          : a && a.state === "failed"
+          ? (handheld.matches && seats.length > 2 ? "" : "No answer")
+          : (handheld.matches ? seats.length > 2 : seats.length > 4 && s.i > 1)
+          ? ""
+          : "Standing by";
       const small = s.el.lastChild;
       if (small.textContent !== word) small.textContent = word;
       s.el.classList.toggle("live", live);
@@ -3394,7 +3557,6 @@ void main() {
   }
   const shown = () =>
     !stage.hidden &&
-      !document.body.classList.contains("discord-dock") &&
       !document.hidden &&
       !document.body.classList.contains("home-on") &&
       !document.body.classList.contains("brain-full") &&
@@ -3406,10 +3568,26 @@ void main() {
       return;
     }
     requestAnimationFrame(frame);
+    // Sixty pictures a second at most, also on faster screens. A phone gets thirty while nothing is going on.
+    const quiet =
+      handheld.matches && !drag && glow < .05 && blend >= 1 && Math.abs(wy - yaw) + Math.abs(wn - near) < .01;
+    if (lastT && t - lastT < (quiet ? 31 : 15)) return;
     const dt = lastT ? Math.min(.05, (t - lastT) / 1000) : .016;
+    if (pocket && lastT && !quiet) ease2(t - lastT);
     lastT = t;
     step(dt);
   }
+  // A phone that cannot keep up gets a slightly softer picture instead of a stuttering one.
+  let took = 0;
+  let counted = 0;
+  function ease2(ms) {
+    took += Math.min(ms, 200);
+    if (++counted < 60) return;
+    if (took / counted > 27 && gl.getPixelRatio() > 1)
+      gl.setPixelRatio(Math.max(1, gl.getPixelRatio() - .25));
+    took = counted = 0;
+  }
+  const handheld = matchMedia("(max-width:760px)");
   function wake() {
     if (!alive && !manual && shown()) {
       alive = true;
@@ -3492,7 +3670,7 @@ void main() {
     for (const p of log) {
       if (heardAll.has(p.name)) continue;
       heardAll.add(p.name);
-      const q = speech.find(q => q.s.name === called(p.who));
+      const q = speech.find(q => q.s.id === p.who);
       if (!q || Date.now() - Date.parse(p.time) > 120000) continue;
       speak(q, p);
     }
@@ -3550,7 +3728,7 @@ void main() {
       const x = q.left ? Math.max(12, hx - wide) : Math.min(w - wide - 12, hx);
       const y = Math.max(74, hy);
       q.el.hidden = q.thread.hidden = false;
-      const quiet = other[1 - n] > q.at ? .62 : 1;
+      const quiet = other.some((t, k) => k !== n && t > q.at) ? .62 : 1;
       q.el.style.cssText +=
         ";left:" +
           x.toFixed(1) +
@@ -3633,7 +3811,7 @@ void main() {
   }
   window.StudioFloor = {
     speak: (who, body) => {
-      const q = speech.find(q => q.s.name.toLowerCase() === who);
+      const q = speech.find(q => q.s.id === who);
       if (q) speak(q, { body });
     },
     show: r => typeof r === "string" ? show(r) : table(r),
@@ -3662,6 +3840,7 @@ void main() {
       own: onWalls === ownCode,
       sweep: light.sw.value
     }),
+    pixels: () => gl.getPixelRatio(),
     saved: d => saved({ data: JSON.stringify(d) }),
     manual: v => {
       manual = v;

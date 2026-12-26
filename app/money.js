@@ -83,7 +83,25 @@ body.page-on #rail button.on:not(.pageBtn) {
   grid-template-rows:auto minmax(0,1fr);
   gap:34px 70px
 }
-#money .hd { grid-column:1/-1 }
+#money .hd { grid-column:1/-1; position:relative; padding-right:70px }
+#money .pulse { ${wg}position:absolute; right:0; top:6px; font-size:13px; letter-spacing:1px; color:#6ff0c0 }
+#money .pulse:before {
+  content:"";
+  display:inline-block;
+  width:8px;
+  height:8px;
+  margin-right:9px;
+  border-radius:50%;
+  background:#6ff0c0;
+  box-shadow:0 0 12px #6ff0c0;
+  animation:livepulse 2s ease-in-out infinite
+}
+@keyframes livepulse {
+  50% { opacity:.35 }
+}
+#money .num b,#money .big { transition:color .9s,text-shadow .9s }
+#money .rise,#money .rise b { color:#6ff0c0!important; transition:none!important }
+#money .fall,#money .fall b { color:#ff9d8c!important; transition:none!important }
 #money .left { display:flex; flex-direction:column; min-height:460px; min-width:0 }
 #money .sum { display:flex; align-items:flex-start; flex-wrap:wrap; gap:10px 30px }
 #money .big {
@@ -161,15 +179,17 @@ body.page-on #rail button.on:not(.pageBtn) {
 #money .steps { margin:0; padding-left:20px; display:grid; gap:6px; color:#c4d8ec }
 #money .src { margin-top:22px; font-size:13px; color:#8fabc8 }
 @media(max-width:1200px) {
-  #money .in { grid-template-columns:minmax(0,1fr); grid-template-rows:auto }
-  #money .side { overflow:visible }
+  #money .in { display:block }
+  #money .left { display:block; min-height:0; margin:28px 0 44px }
+  #money .plot { height:300px }
+  #money .side { overflow:visible; padding-right:0 }
 }
 @media(max-width:850px) {
   .page>.in { padding:22px 16px 40px }
   #money .when { margin-left:0; gap:18px }
 }
 @media(prefers-reduced-motion:reduce) {
-  .page { animation:none }
+  .page,#money .pulse:before { animation:none }
 }
 `;
   document.head.append(css);
@@ -210,7 +230,6 @@ body.page-on #rail button.on:not(.pageBtn) {
       box: el.firstChild,
       show() {
         if (!el.hidden) return;
-        window.StudioDiscord && StudioDiscord.hide(true);
         window.StudioPictures && StudioPictures.hide(true);
         pages.forEach(p => p.hide(true));
         from = document.activeElement;
@@ -288,7 +307,7 @@ body.page-on #rail button.on:not(.pageBtn) {
   });
 
   // ---- Money ----
-  const page = StudioPage("money", "Money", "M3 17l5-6 4 4 8-9 M15 6h5v5", open);
+  const page = StudioPage("money", "Finances", "M3 17l5-6 4 4 8-9 M15 6h5v5", open);
   const box = page.box;
   const DAY = 864e5;
   const RANGES = {
@@ -324,7 +343,7 @@ body.page-on #rail button.on:not(.pageBtn) {
   const way = v => v >= 0 ? "up" : "down";
   // Stocks sit in their own list. The ones with shares count as held.
   const stocks = () => data.stocks ? data.stocks.list : [];
-  const owned = () => data.holdings.concat(
+  const owned = () => data.holdings.filter(h => h.kind !== "coin" || h.amount > 0).concat(
     stocks().filter(s => s.shares > 0).map(s => ({
       id: "",
       kind: "stock",
@@ -386,13 +405,16 @@ body.page-on #rail button.on:not(.pageBtn) {
     return { points: points.length > 1 ? points : [], lack, late: late ? born : 0 };
   }
   // One stock's own price line, from the close before to the last close.
+  const coinOf = v => v.startsWith("coin:") ? data.holdings.find(h => h.coin === v.slice(5)) : null;
+  const stockOf = v => stocks().find(x => x.symbol === v);
   function solo(sym) {
-    const p = data.stocks.prices[sym];
+    const coin = coinOf(sym);
+    const p = coin ? data.prices[coin.coin] : data.stocks.prices[sym];
     const days = RANGES[range][1];
     if (!p || p.price == null) return { points: [], diff: null };
     const from = days === 1 ? p.prev ? p.prev[0] : p.seen - DAY : p.seen - days * DAY;
     const l = (days <= 7 ? p.week : p.year) || [];
-    const points = l.filter(x => x[0] >= from - 6e4 && x[0] < p.seen - 6e4);
+    const points = l.filter(x => x[0] >= from - 6e4 && x[0] < p.seen - (p.live && !coin ? 1 : 6e4));
     if (days === 1 && p.prev && points.length) {
       if (points[0][0] <= p.prev[0] + 6e4) points.shift();
       points.unshift(p.prev);
@@ -412,7 +434,7 @@ body.page-on #rail button.on:not(.pageBtn) {
     const p = v.map((x, i) =>
       (i / (v.length - 1) * 100 + 2).toFixed(1) + "," + (38 - (x - lo) / (hi - lo || 1) * 32).toFixed(1));
     const e = p[p.length - 1].split(",");
-    return '<svg width=104 height=44 aria-hidden=true style="overflow:visible"><polyline points="' +
+    return '<svg width=104 height=44 viewBox="0 0 104 44" aria-hidden=true style="overflow:visible;max-width:100%"><polyline points="' +
         p.join(" ") +
         '" fill=none stroke=#43e8ff stroke-width=1.8 stroke-linejoin=round style="filter:drop-shadow(0 0 6px #43e8ffaa)"/><circle cx=' +
         e[0] +
@@ -569,16 +591,33 @@ body.page-on #rail button.on:not(.pageBtn) {
       '<label class=dim>Shares you own. Leave it empty to only watch.<input name=shares inputmode=decimal autocomplete=off placeholder="0" value="' +
         (v || "") +
         '"></label>';
-    if (form.key)
-      return '<form><b>Stock prices need a free key</b><ol class=steps><li>Sign up at <a href="https://massive.com/dashboard/signup" target=_blank rel="noopener noreferrer">massive.com</a> and stay on the free plan, Stocks Basic.</li><li>Copy the API key from your dashboard there.</li><li>Paste it here. Never post it in a room.</li></ol><label class=dim>Your key<input name=key type=password autocomplete=off spellcheck=false maxlength=100></label>' +
+    if (form.key) {
+      const past = form.key === "past";
+      const has = past ? data.stocks.past : data.live?.ready;
+      const link = (u, n) => '<a href="' + u + '" target=_blank rel="noopener noreferrer">' + n + "</a>";
+      return '<form><div class=tabs><button type=button class="cap' +
+          (past ? "" : " on") +
+          '" data-m=key>Live prices</button><button type=button class="cap' +
+          (past ? " on" : "") +
+          '" data-m=pastkey>Past year</button></div><p class=dim>' +
+          (past
+            ? "For the lines on the chart."
+            : "For stock prices that move while you watch. Coins need no key.") +
+          "</p><ol class=steps><li>Sign up at " +
+          (past
+            ? link("https://massive.com/dashboard/signup", "massive.com") +
+              " and stay on the free plan, Stocks Basic."
+            : link("https://finnhub.io/register", "finnhub.io") + ". The free plan is enough.") +
+          "</li><li>Copy the API key from your dashboard there.</li><li>Paste it here. Never post it in a room.</li></ol><label class=dim>Your key<input name=key type=password autocomplete=off spellcheck=false maxlength=100></label>" +
           acts(
             "Save key",
-            data.stocks.ready
+            has
               ? '<button type=button class=cap data-m=forget style="margin-left:auto">' +
                 (form.sure ? "Press again to forget it" : "Forget key") +
                 "</button>"
               : ""
           );
+    }
     if (form.stock) {
       const h = stocks().find(s => s.symbol === form.stock);
       return h
@@ -624,13 +663,13 @@ body.page-on #rail button.on:not(.pageBtn) {
     const adding = form && form.side === "stock" && !form.stock;
     const seen = S.list.map(h => S.prices[h.symbol]?.seen).filter(Boolean);
     return '<div class="top two"><h3>Stocks' +
-        (seen.length ? " · last close" : "") +
+        (seen.length && !S.list.some(h => S.prices[h.symbol]?.live) ? " · last close" : "") +
         "</h3>" +
         (form
           ? ""
           : S.ready
           ? "<button type=button class=cap data-m=addstock>+ Add</button>"
-          : "<button type=button class=cap data-m=key>Turn on prices</button>") +
+          : "<button type=button class=cap data-m=key>Turn on live prices</button>") +
         "</div>" +
         (adding ? "<div class=slot></div>" : "") +
         S.list.map(h => {
@@ -652,7 +691,9 @@ body.page-on #rail button.on:not(.pageBtn) {
                 : "") +
               "</small></span>" +
               (p.week && p.prev ? spark(p.week, p.prev[0] - 6e4) : "<span></span>") +
-              '<span class="r num"><b>' +
+              '<span class="r num" data-live="s:' +
+              esc(h.symbol) +
+              '"><b>' +
               (p.price == null ? S.ready && !p.year ? "…" : "–" : cents(p.price)) +
               "</b>" +
               (p.day != null ? '<small class="' + way(p.day) + '">' + move(p.day) + "</small>" : "") +
@@ -661,13 +702,19 @@ body.page-on #rail button.on:not(.pageBtn) {
         }).join("") +
         (S.list.length ? "" : '<p class=dim>The list is empty. Add a stock to watch it.</p>') +
         '<p class=src>' +
-        (S.ready || seen.length
-          ? 'Closing prices by <a href="https://massive.com" target=_blank rel="noopener noreferrer">Massive</a>' +
-            (seen.length ? ", " + closeDay(Math.max(...seen)) : "") +
-            ". They update once a day, not live." +
-            (S.waiting ? " Still loading, four requests a minute." : "") +
-            (form ? "" : " <button type=button class=cap data-m=key>Key</button>")
-          : "Closing prices need a free key.") +
+        (data.live?.ready
+          ? 'Live prices by <a href="https://finnhub.io" target=_blank rel="noopener noreferrer">Finnhub</a>. When the market is closed they stand still.'
+          : S.past || seen.length
+          ? "These are closing prices. A free Finnhub key makes them live."
+          : "Live prices need a free key.") +
+        (S.past
+          ? ' Past prices by <a href="https://massive.com" target=_blank rel="noopener noreferrer">Massive</a>.' +
+            (S.waiting ? " Still loading, four requests a minute." : "")
+          : data.live?.ready
+          ? " The charts start now. A free Massive key adds the past year."
+          : "") +
+        (form ? "" : " <button type=button class=cap data-m=key>Keys</button>") +
+        (data.live?.problem ? " " + esc(data.live.problem) : "") +
         (S.problem ? " " + esc(S.problem) : "") +
         "</p>";
   }
@@ -682,7 +729,7 @@ body.page-on #rail button.on:not(.pageBtn) {
           '</b><label class=dim>' +
           (edit.kind === "coin" ? "How many " + esc(edit.symbol) + " you hold" : "Value in dollars") +
           '<input name=amount inputmode=decimal autocomplete=off value="' +
-          edit.amount +
+          (edit.amount || "") +
           '"></label><p class=oops role=alert></p><div class=acts><button class=fill>Save</button><button type=button class=cap data-m=cancel>Cancel</button><button type=button class=cap data-m=remove style="margin-left:auto">' +
           (form.sure ? "Press again to remove" : "Remove") +
           "</button></div></form>";
@@ -702,7 +749,7 @@ body.page-on #rail button.on:not(.pageBtn) {
               esc(form.coin.name) +
               " <span class=dim>" +
               esc(form.coin.symbol) +
-              '</span> &nbsp;<button type=button class=cap data-m=again>Change</button></p><label class=dim>How many you hold<input name=amount inputmode=decimal autocomplete=off placeholder="0.00"></label>'
+              '</span> &nbsp;<button type=button class=cap data-m=again>Change</button></p><label class=dim>How many you hold. Leave it empty to only watch.<input name=amount inputmode=decimal autocomplete=off placeholder="0.00"></label>'
             : '<label class=dim>Coin name<input name=find autocomplete=off maxlength=60 placeholder="Type a name, then press Enter"></label><div class=hits>' +
               hits.map((c, i) =>
                 '<button type=button data-hit=' +
@@ -731,7 +778,7 @@ body.page-on #rail button.on:not(.pageBtn) {
     const held = typing && form && typing.dataset.key === JSON.stringify(form) + hits.length ? typing : null;
     const focus = held && held.contains(document.activeElement) ? document.activeElement : null;
     const scroll = box.querySelector(".side")?.scrollTop || 0;
-    const head = '<div class=hd><h2>Money</h2><p class=dim>Tracking only. Nothing here can buy, sell or move money.</p></div>';
+    const head = '<div class=hd><h2>Finances</h2><p class=dim>Tracking only. Nothing here can buy, sell or move money.</p><span class=pulse hidden>Live</span></div>';
     if (!data) {
       box.innerHTML = head + '<p class=dim>' + esc(oops || "Opening your holdings…") + "</p>";
       return;
@@ -740,16 +787,24 @@ body.page-on #rail button.on:not(.pageBtn) {
     const all = owned();
     const known = all.filter(h => worth(h) != null);
     const total = known.reduce((n, h) => n + worth(h), 0);
-    if (view && !stocks().some(x => x.symbol === view)) view = "";
+    if (view && !stockOf(view) && !coinOf(view)) view = "";
     const shown =
       view ||
+        (!all.length &&
+          !data.stocks?.past &&
+          list.some(h => h.kind === "coin") &&
+          "coin:" + list.find(h => h.kind === "coin").coin) ||
         (!all.length &&
           data.stocks &&
           (stocks().find(x => x.symbol === "SPY" && data.stocks.prices.SPY?.price != null) ||
             stocks().find(x => data.stocks.prices[x.symbol]?.price != null))?.symbol) ||
+        !all.length &&
+          list.some(h => h.kind === "coin") &&
+          "coin:" + list.find(h => h.kind === "coin").coin ||
         "";
-    const one = shown && stocks().find(x => x.symbol === shown);
-    const op = one && data.stocks.prices[shown];
+    const coin1 = shown && coinOf(shown);
+    const one = coin1 || shown && stockOf(shown);
+    const op = one && (coin1 ? data.prices[coin1.coin] : data.stocks.prices[shown]);
     const s = one ? { ...solo(shown), lack: [] } : series();
     const a = s.points[0];
     const b = s.points[s.points.length - 1];
@@ -787,8 +842,8 @@ body.page-on #rail button.on:not(.pageBtn) {
           "</span> <span class=dim>" +
           (s.late
             ? "since the line starts"
-            : one && range === "day"
-            ? "on the last trading day"
+            : one && range === "day" && !coin1
+            ? op.live ? "since the last close" : "on the last trading day"
             : RANGES[range][2]) +
           "</span></p>";
     const lead =
@@ -798,23 +853,27 @@ body.page-on #rail button.on:not(.pageBtn) {
           " · " +
           esc(one.symbol) +
           (one.fund ? " fund" : "") +
-          "</h3><div class='big num'>" +
-          (op.price == null ? "…" : cents(op.price)) +
+          "</h3><div class='big num' data-one>" +
+          (op.price == null ? "…" : coin1 ? usd(op.price) : cents(op.price)) +
           "</div>" +
           change
         : "<h3>Everything together</h3>" +
           (all.length
             ? known.length
-              ? "<div class='big num'>" + usd(total) + "</div>" + change
+              ? "<div class='big num' data-total>" + usd(total) + "</div>" + change
               : "<div class=big>…</div>"
             : "<div class=big>Nothing yet</div>");
     const none =
       one
-        ? data.stocks.waiting
+        ? coin1
+          ? data.waiting ? "Getting past prices from CoinGecko…" : "No past prices to draw yet."
+          : data.stocks.waiting
           ? "Getting past prices from Massive…"
-          : data.stocks.ready
+          : data.stocks.past
           ? "No past prices to draw yet."
-          : "Turn on stock prices to see a line here."
+          : data.live?.ready
+          ? "The line starts now and grows while you watch."
+          : "Turn on live prices to see a line here."
         : !all.length
         ? "Add what you hold and it shows up here."
         : !lines
@@ -848,8 +907,9 @@ body.page-on #rail button.on:not(.pageBtn) {
         none +
         "</p></div></div>" +
         (one
-          ? '<p class=dim style="font-size:13px;margin-top:12px">The price of one share' +
-            (op.seen ? ", up to the close on " + closeDay(op.seen) : "") +
+          ? '<p class=dim style="font-size:13px;margin-top:12px">' +
+            (coin1 ? "The price of one coin" : "The price of one share") +
+            (op.seen && !op.live && !coin1 ? ", up to the close on " + closeDay(op.seen) : "") +
             "." +
             (one.fund && shown === "SPY"
               ? " SPY is a fund that follows the S&amp;P 500, so its price is not the index number."
@@ -861,37 +921,47 @@ body.page-on #rail button.on:not(.pageBtn) {
             "</p>"
           : "") +
         "</div>" +
-        '<div class=side><div class=top><h3>What you hold' +
-        (coins ? " · today" : "") +
+        '<div class=side><div class=top><h3>Coins and cash' +
         "</h3>" +
         (form ? "" : '<button type=button class=cap data-m=add>+ Add</button>') +
         "</div>" +
         (form && !form.edit && form.side !== "stock" ? "<div class=slot></div>" : "") +
         (list.length || form ? "" : '<p class=dim>Add coins, cash or anything else here.</p>') +
         list.map(h => {
-          if (form && form.edit === h.id) return "<div class=slot></div>";
           const p = data.prices[h.coin];
-          const v = worth(h);
-          return '<button type=button class=row data-id="' +
+          const v = h.kind === "coin" ? p?.price : worth(h);
+          return '<button type=button class="row' +
+              (h.kind === "coin" && view === "coin:" + h.coin ? " on" : "") +
+              '" data-id="' +
               h.id +
-              '" title="Change or remove"><span><b>' +
+              '" title="' +
+              (h.kind === "coin" ? "Show its chart, or change it" : "Change or remove") +
+              '"><span><b>' +
               esc(h.name) +
               "</b><small>" +
               (h.kind === "coin"
-                ? h.amount.toLocaleString("en-US", { maximumFractionDigits: 8 }) + " " + esc(h.symbol)
+                ? (h.amount > 0
+                  ? h.amount.toLocaleString("en-US", { maximumFractionDigits: 8 }) +
+                    " " +
+                    esc(h.symbol) +
+                    (v != null ? ", " + usd(h.amount * v) : "")
+                  : esc(h.symbol))
                 : h.kind === "cash"
                 ? "USD"
                 : "Typed in " + new Date(h.at).toLocaleDateString([], { month: "short", day: "numeric" })) +
               "</small></span>" +
               (p ? spark(p.week) : "<span></span>") +
-              '<span class="r num"><b>' +
+              '<span class="r num"' +
+              (h.kind === "coin" ? ' data-live="c:' + esc(h.coin) + '"' : "") +
+              "><b>" +
               (v == null ? "…" : usd(v)) +
               "</b>" +
               (p && p.day != null ? '<small class="' + way(p.day) + '">' + move(p.day) + "</small>" : "") +
-              "</span></button>";
+              "</span></button>" +
+              (form && form.edit === h.id ? "<div class=slot></div>" : "");
         }).join("") +
         (coins
-          ? '<p class=src>Price data by <a href="https://www.coingecko.com" target=_blank rel="noopener noreferrer">CoinGecko</a>' +
+          ? '<p class=src>Live by <a href="https://www.coinbase.com" target=_blank rel="noopener noreferrer">Coinbase</a> where it trades the coin. The rest by <a href="https://www.coingecko.com" target=_blank rel="noopener noreferrer">CoinGecko</a>' +
             (seen.length
               ? ", " +
                 new Date(Math.min(...seen)).toLocaleString([], {
@@ -920,7 +990,67 @@ body.page-on #rail button.on:not(.pageBtn) {
     if (focus) focus.focus({ preventScroll: true });
     box.querySelector(".side").scrollTop = scroll;
     plot(box.querySelector(".plot"), s.points);
+    pulse();
   }
+  // ---- Live: new prices change the numbers in place, so nothing you are reading or typing jumps ----
+  let heard = 0;
+  function pulse() {
+    const p = box.querySelector(".pulse");
+    if (p) p.hidden = !(performance.now() - heard < 45000 && heard);
+  }
+  function set(el, text, up) {
+    if (!el || el.textContent === text) return;
+    el.textContent = text;
+    if (up == null) return;
+    const host = el.closest(".r") || el;
+    host.classList.remove("rise", "fall");
+    host.classList.add(up ? "rise" : "fall");
+    setTimeout(() => host.classList.remove("rise", "fall"), 350);
+  }
+  function ticked(d) {
+    if (!data || page.el.hidden) return;
+    heard = performance.now();
+    const one = {};
+    for (const [kind, l, all] of [["c:", d.coins, data.prices], ["s:", d.stocks, data.stocks?.prices || {}]])
+      for (const id in l || {}) {
+        const p = all[id];
+        if (!p) continue;
+        const was = p.price;
+        Object.assign(
+          p,
+          { price: l[id].price, seen: l[id].at, live: true },
+          l[id].day == null ? {} : { day: l[id].day }
+        );
+        one[(kind === "c:" ? "coin:" : "") + id] = was;
+        const el = [...box.querySelectorAll("[data-live]")].find(e => e.dataset.live === kind + id);
+        if (!el) continue;
+        set(
+          el.querySelector("b"),
+          kind === "c:" ? usd(p.price) : cents(p.price),
+          was == null ? null : p.price > was
+        );
+        let s = el.querySelector("small");
+        if (!s && p.day != null) el.append(s = document.createElement("small"));
+        if (s) {
+          s.className = way(p.day);
+          s.textContent = move(p.day);
+        }
+      }
+    const total = owned().reduce((n, h) => n + (worth(h) || 0), 0);
+    set(box.querySelector("[data-total]"), usd(total));
+    const big = box.querySelector("[data-one]");
+    if (big && view in one) {
+      const p = coinOf(view) ? data.prices[view.slice(5)] : data.stocks.prices[view];
+      set(big, coinOf(view) ? usd(p.price) : cents(p.price), one[view] == null ? null : p.price > one[view]);
+    }
+    pulse();
+  }
+  io.addEventListener("price", e => {
+    try {
+      ticked(JSON.parse(e.data));
+    } catch {}
+  });
+  setInterval(pulse, 5000);
   const ask = async d => (await api("money", d)).result;
   async function load() {
     try {
@@ -957,7 +1087,8 @@ body.page-on #rail button.on:not(.pageBtn) {
     } else if (m === "total") {
       view = "";
       form = null;
-    } else if (m === "key") form = { side: "stock", key: true };
+    } else if (m === "key") form = { side: "stock", key: "live" };
+    else if (m === "pastkey") form = { side: "stock", key: "past" };
     else if (m === "addstock") {
       form = { side: "stock" };
       hits = [];
@@ -971,7 +1102,9 @@ body.page-on #rail button.on:not(.pageBtn) {
       else
         try {
           data = await ask(
-            m === "drop" ? { op: "stock-remove", symbol: form.stock } : { op: "stock-forget" }
+            m === "drop"
+              ? { op: "stock-remove", symbol: form.stock }
+              : { op: form.key === "past" ? "stock-forget" : "live-forget" }
           );
           form = null;
         } catch (x) {
@@ -989,8 +1122,12 @@ body.page-on #rail button.on:not(.pageBtn) {
       hits = [];
     } else if (b.dataset.hit && form.side === "stock") form = { side: "stock", pick: hits[+b.dataset.hit] };
     else if (b.dataset.hit) form = { kind: "coin", coin: hits[+b.dataset.hit] };
-    else if (b.dataset.id) form = { edit: b.dataset.id };
-    else if (m === "remove") {
+    else if (b.dataset.id) {
+      const h = data.holdings.find(h => h.id === b.dataset.id);
+      const again = form && form.edit === b.dataset.id;
+      if (h && h.kind === "coin") view = "coin:" + h.coin;
+      form = again ? null : { edit: b.dataset.id };
+    } else if (m === "remove") {
       if (!form.sure) form = { ...form, sure: true };
       else
         try {
@@ -1013,7 +1150,7 @@ body.page-on #rail button.on:not(.pageBtn) {
       if (form.side === "stock") {
         if (form.key) {
           if (!v("key")) throw Error("Paste your key first.");
-          data = await ask({ op: "stock-key", key: v("key") });
+          data = await ask({ op: form.key === "past" ? "stock-key" : "live-key", key: v("key") });
           form = null;
         } else if (form.stock) {
           data = await ask({ op: "stock-change", symbol: form.stock, shares: v("shares") });
@@ -1064,5 +1201,24 @@ body.page-on #rail button.on:not(.pageBtn) {
   io.addEventListener("money", () => {
     if (!page.el.hidden) load();
   });
-  window.StudioMoney = { show: page.show, hide: page.hide };
+  window.StudioMoney = {
+    show: page.show,
+    hide: page.hide,
+    // For the morning brief on Home: how far everything you hold moved in its last day. No totals, so a glance gives nothing away.
+    async today() {
+      const d = await ask({ op: "state" });
+      if (page.el.hidden) data = d;
+      const l = owned().filter(h => live(h) && worth(h) && Number.isFinite(src(h).day));
+      const now = l.reduce((n, h) => n + worth(h), 0);
+      const was = l.reduce((n, h) => n + worth(h) / (1 + src(h).day / 100), 0);
+      const name = h => h.stock || h.symbol || h.name;
+      const top = [...l].sort((a, b) => Math.abs(src(b).day) - Math.abs(src(a).day)).slice(0, 3);
+      return {
+        any: owned().some(live),
+        pct: was ? (now / was - 1) * 100 : null,
+        top: top.map(h => ({ name: name(h), pct: src(h).day })),
+        stocks: l.some(h => h.kind === "stock")
+      };
+    }
+  };
 })();

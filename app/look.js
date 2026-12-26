@@ -55,6 +55,28 @@ button,.card,.label,input,select,textarea,.option {
 #rail .dot,.label .dot,.dot { box-shadow:0 0 6px var(--t),0 0 14px var(--t) }
 #recent { display:none!important }
 #roomlist .right[data-zero] { opacity:0 }
+.roomGroup {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:14px 11px 5px;
+  font:400 12px Bahnschrift,'Segoe UI',sans-serif;
+  letter-spacing:.8px;
+  color:#7fa3c4;
+  cursor:pointer
+}
+.roomGroup span { margin-left:auto; color:#5f7f9d }
+.roomGroup:before {
+  content:"";
+  width:5px;
+  height:5px;
+  border:solid #5f8fb0;
+  border-width:0 1.5px 1.5px 0;
+  transform:rotate(-45deg);
+  transition:transform .2s
+}
+.roomGroup[aria-expanded=true]:before { transform:rotate(45deg) }
+.roomGroup:hover { color:#dffbff }
 /* buttons and fields */
 button.primary,#cmd .go {
   background:linear-gradient(115deg,#6ff7ee,#43c9ff 55%,#8f9bff)!important;
@@ -1984,7 +2006,7 @@ header kbd { font-family:'Segoe UI',sans-serif }
   height:auto;
   background:linear-gradient(var(--from,var(--accent,#43e8ff)),var(--accent,#43e8ff));
   opacity:.75;
-  box-shadow:0 0 14px var(--accent,#43e8ff)
+  box-shadow:0 0 8px var(--accent,#43e8ff)
 }
 #dock #chatlog>.day:first-child:before { background:linear-gradient(transparent,#8fc3ff) }
 #dock #chatlog>article:last-child:before { background:linear-gradient(var(--accent),transparent) }
@@ -2006,7 +2028,7 @@ header kbd { font-family:'Segoe UI',sans-serif }
   height:11px;
   border-radius:50%;
   background:#fff;
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent),0 0 20px 4px var(--accent)
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent),0 0 9px 2px var(--accent)
 }
 #dock #chatlog article:focus { outline:0!important }
 #dock #chatlog article:focus-visible .lead,#dock #chatlog article:focus-visible .prose {

@@ -45,7 +45,7 @@
   ];
   const mates =
     was
-      ? was.assistants.map(a => ({ ...a }))
+      ? was.assistants.slice(0, 2).map(a => ({ ...a }))
       : [
         { name: "Nova", app: "claude", color: "#c194ff" },
         { name: "Atlas", app: "claude", color: "#5affee" }
@@ -58,8 +58,12 @@
   let named = ! !was;
   let picked = ! !was;
   if (was)
-    for (const [k, url] of [["logo", "/logo.png"], ["one", "/face-one.png"], ["two", "/face-two.png"]])
-      if (was.has[k]) pics[k] = url;
+    for (const [k, url] of [
+      ["logo", was.has.logo && "/logo.png"],
+      ["one", was.faces[0]],
+      ["two", was.faces[1]]
+    ])
+      if (url) pics[k] = url;
 
   // Same rule as profile.cjs: a color too dark for these screens is lifted.
   function lift(c) {
@@ -421,20 +425,23 @@
   if (was) {
     document.title = "Personalize";
     document.body.classList.add("edit");
-    $(".steps").hidden = $("#projectPart").hidden = $("#passPart").hidden = true;
+    $(".steps").hidden = $("#projectPart").hidden = $("#passPart").hidden = $("#mates").hidden = $(
+      "#more summary"
+    ).hidden = true;
+    $("#folderPart").hidden = false;
+    $("#more").open = true;
     $("#back").hidden = false;
     $("#back").onclick = () => location.href = "/";
     go.textContent = "Save";
     all(".step h1").forEach((h, i) => {
-      h.textContent = ["Your Studio", "Your AI", "Your assistants"][i];
+      h.textContent = ["Your Studio", "Your AI", "What your assistants may do"][i];
     });
     $("#owner").value = was.owner;
     $("#studio").value = was.studio;
     $("#named").checked = was.named;
     $("#commands").checked = was.commands;
-    $(
-      "#mateNote"
-    ).textContent = "Change names, pictures and colors whenever you like. Earlier messages stay with the same assistant.";
+    $("#folders").value = was.folders.join("\n");
+    $("#mateNote").textContent = "Who is on the team, their names, colors and figures are on the Team page.";
   } else to(0);
   draw();
   $("form").onsubmit = async e => {
@@ -472,6 +479,7 @@
         assistants: mates.map(a => ({ name: a.name, app: a.app, color: a.color })),
         pictures: changed,
         commands: $("#commands").checked,
+        folders: $("#folders").value.split("\n"),
         passcode: was ? "" : $("#p0").value
       });
       if (was) {

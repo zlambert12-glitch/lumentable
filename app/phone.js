@@ -13,15 +13,25 @@
   css.textContent = `
 #phTabs,#phMore { display:none }
 .ph {
-  --tabs:calc(58px + env(safe-area-inset-bottom));
+  --sb:max(0px,env(safe-area-inset-bottom) - 10px);
+  /* the home bar itself only needs the lowest 14 */
+  --tabs:calc(64px + var(--sb));
   --top:calc(52px + env(safe-area-inset-top));
   --sl:env(safe-area-inset-left);
   --sr:env(safe-area-inset-right);
   height:100%;
   overflow:hidden;
   -webkit-text-size-adjust:100%;
-  overscroll-behavior:none
+  overscroll-behavior:none;
+  background:#050914
 }
+/* A Home Screen app on some iPhones gets a page one status bar too short, which leaves a dead band under the bottom bar. */
+@media(display-mode:standalone) {
+  .ph { min-height:calc(100% + env(safe-area-inset-top)) }
+}
+/* A page that starts behind the clock (a Home Screen icon from before the clock had its own strip) already ends above the home bar.
+   One that starts below the clock reaches the bottom. Left to CSS, because an iPhone reports these sizes a moment after loading. */
+.ph.short { --sb:max(0px,env(safe-area-inset-bottom) - 10px - env(safe-area-inset-top)) }
 .ph body {
   position:fixed;
   inset:0;
@@ -122,6 +132,7 @@
 }
 .ph #stage .picks:before,.ph #stage .picks:after { content:""; margin:auto }
 .ph #stage .picks button { flex:none; width:36px; height:44px }
+.ph #stage .picks button.set { width:auto }
 .ph #stage .picks button span { display:none }
 .ph #stage .picks i { flex:none; margin:13px 3px }
 .ph #stage .seat { font-size:15px }
@@ -175,8 +186,9 @@
 .ph .page>.in,.ph #pics .wall { padding:18px calc(16px + var(--sr)) 28px calc(16px + var(--sl)) }
 .ph .page h2,.ph #pics h2 { font-size:22px }
 .ph .page button,.ph #pics .names button { min-height:44px }
-.ph #money .in { gap:22px }
-.ph #money .left { min-height:360px }
+.ph #money .plot { height:250px; min-height:0 }
+.ph #money .when { justify-content:space-between; width:100%; padding-top:4px }
+.ph #money .hd p { font-size:14px }
 .ph #money .row { grid-template-columns:minmax(0,1fr) 64px minmax(84px,auto); gap:10px; min-height:72px }
 .ph #money .row b { font-size:16px }
 .ph #music .ring { width:min(300px,78vw,44vh) }
@@ -199,7 +211,13 @@
 }
 .ph #discord .head { display:none }
 .ph #discord .view { top:0!important }
-.ph #discord .chs { padding-bottom:70px!important }
+.ph #discord .chs { padding-bottom:18px!important }
+.ph #discord.list .foot {
+  position:static!important;
+  padding:14px 18px 34px!important;
+  border-radius:0;
+  background:none!important
+}
 .ph #discord .ch { min-height:44px }
 .ph #discord .m { gap:12px; margin-bottom:22px }
 .ph #discord form { right:12px!important }
@@ -209,7 +227,7 @@
 .ph #brain .bar button { min-height:36px }
 .ph #brain .card { left:12px; right:12px; bottom:12px; width:auto }
 .ph #brain .legend { display:none }
-.ph #brain .bt { max-width:42vw; overflow:hidden; text-overflow:ellipsis }
+.ph #brain .bt { max-width:50vw; box-sizing:border-box; overflow:hidden; text-overflow:ellipsis }
 /* home */
 .ph #home { bottom:var(--tabs)!important }
 .ph #home .top {
@@ -235,6 +253,14 @@
   justify-content:center;
   gap:22px
 }
+.ph #home .team:has(.ag:nth-child(4)) {
+  justify-content:flex-start;
+  gap:14px;
+  overflow-x:auto;
+  padding:4px 16px 0;
+  scrollbar-width:none
+}
+.ph #home .team:has(.ag:nth-child(4)) .ag { flex:none }
 .ph #home .ag { flex-direction:column; gap:3px; text-align:center }
 .ph #home .ag .o { width:50px; height:50px; font-size:18px }
 .ph #home .ag div { display:block!important }
@@ -247,7 +273,25 @@
   text-overflow:ellipsis;
   white-space:nowrap
 }
-.ph #home #brain { inset:90px -14vw 150px }
+.ph #home #brain { inset:calc(164px + env(safe-area-inset-top)) -14vw 114px }
+/* what is going on: one quiet row above the line, instead of nothing at all */
+.ph #home .now {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:6px 20px;
+  left:16px;
+  right:16px;
+  top:auto;
+  bottom:226px;
+  width:auto;
+  transform:none
+}
+.ph #home.split .now { transform:none }
+.ph #home .now button { width:auto; min-height:44px; border:0; padding:0; text-align:center }
+.ph #home .now button[data-h=last] { display:none }
+.ph #home .now small { font-size:13px }
+.ph #home .now span { font-size:15px; margin-top:1px }
 .ph #home .say,.ph #home.split .say {
   left:0;
   right:0;
@@ -257,7 +301,7 @@
   bottom:88px
 }
 .ph #home .rings { height:54px }
-.ph #home .cap { font-size:21px }
+.ph #home .cap { font-size:21px; text-wrap:balance }
 .ph #home .cap.long { font-size:18px }
 .ph #home form,.ph #home.split form {
   left:12px;
@@ -343,27 +387,30 @@
   right:0;
   bottom:0;
   height:var(--tabs);
-  padding:0 var(--sr) env(safe-area-inset-bottom) var(--sl);
+  padding:0 var(--sr) var(--sb) var(--sl);
   box-sizing:border-box;
   z-index:75;
   display:flex;
+  flex-wrap:nowrap;
+  gap:0;
   background:#050a15f5;
   border-top:1px solid #43e8ff2e;
   box-shadow:0 -10px 30px #0009
 }
 #phTabs button {
-  flex:1;
-  min-width:0;
+  flex:1 1 auto;
+  /* long words get more room, so all six can be as large as possible */
+  min-width:44px;
   display:flex;
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  gap:4px;
+  gap:3px;
   border:0;
   background:none;
   box-shadow:none;
-  color:#7f9bb8;
-  font:400 10.5px Bahnschrift,'Segoe UI',sans-serif;
+  color:#c6d8ea;
+  font:400 clamp(11px,3.4vw,16px)/1.2 Bahnschrift,'Segoe UI',sans-serif;
   padding:0;
   position:relative
 }
@@ -377,7 +424,10 @@
   stroke-linecap:round;
   stroke-linejoin:round
 }
-#phTabs .on { color:#dffbff; text-shadow:0 0 12px #43e8ff }
+#phTabs svg { width:24px; height:24px }
+/* The page stops short of the glass on these phones: sit at the very bottom of what there is. */
+.ph.short #phTabs button { justify-content:flex-end; padding-bottom:3px }
+#phTabs .on { color:#fff; text-shadow:0 0 12px #43e8ff }
 #phTabs .on svg { filter:drop-shadow(0 0 7px #43e8ff) }
 #phTabs .on:before {
   content:"";
@@ -400,7 +450,7 @@
   animation:screenin .25s ease;
   -webkit-overflow-scrolling:touch
 }
-#phMore h3 { margin:24px 0 10px; font:400 11px Bahnschrift,sans-serif; letter-spacing:1.5px; color:#6be9ff }
+#phMore h3 { margin:24px 0 10px; font:400 13px Bahnschrift,sans-serif; letter-spacing:1.5px; color:#6be9ff }
 #phMore h3:first-child { margin-top:0 }
 #phMore .g { display:grid; grid-template-columns:repeat(auto-fill,minmax(98px,1fr)); gap:10px }
 #phMore .g button {
@@ -414,7 +464,7 @@
   border-radius:14px;
   background:#0a162a99;
   color:#cfe6f7;
-  font:400 11px/1.25 Bahnschrift,'Segoe UI',sans-serif;
+  font:400 13px/1.25 Bahnschrift,'Segoe UI',sans-serif;
   text-align:center;
   padding:8px 4px;
   box-shadow:none
@@ -422,6 +472,13 @@
 #phMore .g .on { border-color:#43e8ff; color:#fff; box-shadow:0 0 18px #43e8ff33,inset 0 0 16px #43e8ff14 }
 #phMore .g em { font-style:normal; color:#6ff0c0 }
 #phMore .l { display:grid; grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); gap:0 16px }
+#phMore .l h4 {
+  grid-column:1/-1;
+  margin:18px 0 2px;
+  font:400 13px Bahnschrift,sans-serif;
+  letter-spacing:.8px;
+  color:#7fa3c4
+}
 #phMore .l button {
   min-height:48px;
   display:flex;
@@ -450,11 +507,11 @@
 /* typing: the keyboard takes the lower half, so the bar steps aside */
 .ph.typing { --tabs:0px }
 .ph.typing #phTabs { display:none }
-.ph.typing #home .team,.ph.typing #home .rings { display:none }
+.ph.typing #home .team,.ph.typing #home .now,.ph.typing #home .rings { display:none }
 /* sideways */
 @media(max-height:520px) {
-  .ph { --top:calc(42px + env(safe-area-inset-top)); --tabs:calc(44px + env(safe-area-inset-bottom)) }
-  .ph #phTabs button { flex-direction:row; gap:8px }
+  .ph { --top:calc(42px + env(safe-area-inset-top)); --tabs:calc(44px + var(--sb)) }
+  .ph #phTabs button { flex-direction:row; gap:8px; font-size:14px }
   .ph #home .top { height:42px }
   .ph header>button.phb { height:40px }
   .ph #home .team { left:calc(16px + var(--sl)); right:auto; top:52px; flex-direction:column; gap:6px }
@@ -464,7 +521,7 @@
   .ph #home #brain { inset:20px 20vw 60px }
   .ph #home #brain .bt { display:none }
   .ph #home .say,.ph #home.split .say { bottom:66px }
-  .ph #home .rings { display:none }
+  .ph #home .rings,.ph #home .now { display:none }
   .ph #home .cap { font-size:18px; -webkit-line-clamp:2 }
   .ph #home form,.ph #home.split form { bottom:6px; height:50px; left:16vw; right:16vw }
   .ph #home .mic { flex-basis:40px; height:40px }
@@ -491,6 +548,7 @@
       "</svg>";
   const ICON = {
     home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
+    today: "M5 6h14v14H5z|M5 10h14M9 3v4M15 3v4|M9 15l2 2 4-4",
     floor: "M12 3l8 4.500v9L12 21l-8-4.500v-9z|M12 12l8-4.500M12 12v9M12 12L4 7.500",
     tasks: "M4 6l1.500 1.500L8 5M4 13l1.500 1.500L8 12M4 20l1.500 1.500L8 19M12 6h8M12 13h8M12 20h8",
     chat: "M4 5h16v11H11l-5 4v-4H4z",
@@ -500,6 +558,14 @@
     mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5 11a7 7 0 0 0 14 0M12 18v3",
     help: "M9 9a3 3 0 1 1 4 2.800c-.700.300-1 .900-1 1.700M12 17v.100|M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"
   };
+  // Where that band stays, the page already ends above the home bar, so the tabs need no room of their own for it.
+  const band = () => {
+    const own = navigator.standalone === true || matchMedia("(display-mode:standalone)").matches;
+    const gap = Math.max(screen.width, screen.height) - innerHeight;
+    root.classList.toggle("short", own && innerHeight > innerWidth && gap > 20 && gap < 90);
+  };
+  band();
+  addEventListener("resize", () => setTimeout(band, 80));
   const has = c => body.classList.contains(c);
   const el = id => document.getElementById(id);
 
@@ -509,7 +575,14 @@
     if (has("floor-dock")) el("floorEdge")?.click();
     if (has("brain-full")) StudioBrain.hide();
     if (has("home-on")) StudioHome.leave();
-    for (const s of [window.StudioPictures, window.StudioMoney, window.StudioMusic, window.StudioDiscord])
+    for (const s of [
+      window.StudioPictures,
+      window.StudioMoney,
+      window.StudioToday,
+      window.StudioBackup,
+      window.StudioTeam,
+      window.StudioMusic
+    ])
       s && s.hide(true);
   }
   const press = b => {
@@ -527,6 +600,7 @@
         StudioHome.enter();
       }
     ],
+    ["today", "Today", () => press(el("todayBtn"))],
     ["floor", "Floor", () => press(railButton("home"))],
     ["tasks", "Tasks", () => press(railButton("taskscreen"))],
     [
@@ -592,6 +666,9 @@
         (extra || "") +
         "</button>";
     const where = spot();
+    const shut = [...folded];
+    folded.clear(); // everything shows here
+    side();
     const screens = [...rail.children].filter(b =>
       b.tagName === "BUTTON" && b.id !== "phoneBtn" && !b.classList.contains("link")).map(b => {
       const i = b.querySelector("svg");
@@ -604,11 +681,16 @@
         count ? "<em>" + esc(count.textContent) + " new</em>" : ""
       );
     });
-    const rows = (box, f) => [...box.querySelectorAll("button")].map(b => {
+    const rows = (box, f) => [...box.querySelectorAll("button,.roomGroup")].map(b => {
+      if (b.tagName !== "BUTTON") return "<h4>" + esc(b.dataset.group) + "</h4>";
       const c = b.querySelector(".dot,.avatar");
       const k = b.querySelector(".right");
       return '<button type=button data-n="' +
-          n(() => press(b)) +
+          n(() => {
+            if (b.dataset.a !== "room") return press(b);
+            clear();
+            action("room", +b.dataset.i);
+          }) +
           '"' +
           (b.classList.contains("on") ? " class=on" : "") +
           ' style="--t:' +
@@ -621,7 +703,7 @@
     more.innerHTML =
       "<h3>Screens</h3><div class=g>" +
         screens.join("") +
-        tile("Messages", svg(ICON.chat), TABS[3][2]) +
+        tile("Messages", svg(ICON.chat), TABS.find(t => t[0] === "chat")[2]) +
         "</div>" +
         "<h3>Do</h3><div class=g>" +
         tile("New task", svg(ICON.plus), () => press(document.querySelector("[data-a=new]"))) +
@@ -641,6 +723,7 @@
           return c.textContent.trim();
         }) +
         "</div>";
+    shut.forEach(g => folded.add(g));
     more.hidden = false;
     more.scrollTop = 0;
   }
@@ -658,10 +741,12 @@
   function spot() {
     if (has("home-on")) return "homeBtn";
     if (has("brain-full")) return "brainBtn";
-    if (el("discord") && !el("discord").hidden) return "discordBtn";
     if (has("pics-on")) return "picsBtn";
     if (el("money") && !el("money").hidden) return "moneyBtn";
     if (el("music") && !el("music").hidden) return "musicBtn";
+    if (el("team2") && !el("team2").hidden) return "team2Btn";
+    if (el("backup") && !el("backup").hidden) return "backupBtn";
+    if (el("today") && !el("today").hidden) return "todayBtn";
     const b = [...rail.children].find(b => b.dataset.a && b.classList.contains("on"));
     return b ? b.dataset.a : "";
   }
@@ -675,6 +760,8 @@
         ? "chat"
         : s === "homeBtn"
         ? "home"
+        : s === "todayBtn"
+        ? "today"
         : s === "home"
         ? "floor"
         : s === "taskscreen"
@@ -753,7 +840,13 @@
       route: "That address did not lead to this Studio, so it was closed. For a fixed address, check in Cloudflare that the route leads to http://127.0.0.1:",
       port: "Another program is using the Studio's place on this PC. Close it, then reopen the Studio."
     };
-    const trouble = s => TROUBLE[s.note] ? TROUBLE[s.note] + (s.note === "route" ? s.port + "." : "") : "";
+    const trouble = s =>
+      TROUBLE[s.note]
+        ? TROUBLE[s.note] +
+          (s.note === "route"
+            ? s.port + "." + (s.fixed ? " It tries again by itself in a few minutes." : "")
+            : "")
+        : "";
     const fixedPart = s =>
       fixing
         ? "<div class=fixed><h2>Fixed address</h2><p class=dim>For a domain of your own. In Cloudflare, make a tunnel and give it a route from your address to http://127.0.0.1:" +

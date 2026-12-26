@@ -281,11 +281,12 @@ summary { cursor:pointer; color:var(--a) }
 <div class=app data-app=claude><b>Claude</b><span role=status>Checking…</span><div class=do hidden><button type=button></button><a href="https://code.claude.com/docs/en/setup" target=_blank rel=noreferrer>How to install</a></div></div>
 <div class=app data-app=codex><b>ChatGPT Codex</b><span role=status>Checking…</span><div class=do hidden><button type=button></button><a href="https://github.com/openai/codex#readme" target=_blank rel=noreferrer>How to install</a></div></div>
 <p class=dim style="margin-top:20px">Claude needs a paid plan. Install opens a window that runs the maker's own installer and then asks you to sign in.</p></section>
-<section class=step><h1>Meet your assistants</h1><p id=mateNote>Keep these two as they are, or give them your own names, pictures and colors.</p>
+<section class=step><h1>Meet your assistants</h1><p id=mateNote>Keep these two as they are, or give them your own names, pictures and colors. You can add more on the Team page later.</p>
 <div id=mates></div>
 <div id=projectPart><label for=projects>What are you working on? <span class=dim>(optional, one project per line)</span></label><textarea id=projects placeholder="Garden plan&#10;My first game"></textarea></div>
 <details id=more><summary>More options</summary>
-<label class=check><input type=checkbox id=commands><span>Let Claude run commands on this PC during tasks, for building and testing. Commands are not limited to your Studio folder, so leave this off if you are unsure. Codex runs commands inside its own sandbox either way.</span></label>
+<div id=folderPart hidden><label for=folders>Other folders they may change <span class=dim>(one per line)</span></label><textarea id=folders spellcheck=false placeholder="D:\Games\My first game"></textarea><p class=dim style="margin-top:8px">Your assistants change files in your Studio folder only. If a job needs another folder, they ask you, and you can add it here.</p></div>
+<label class=check><input type=checkbox id=commands><span>Let Claude, Gemini and other models run commands on this PC during tasks, for building and testing. Commands are not limited to your Studio folder, so leave this off if you are unsure. Codex runs commands inside its own sandbox either way.</span></label>
 <div id=passPart><div class=two><div><label for=p0>Phone passcode</label><input id=p0 type=password maxlength=200 autocomplete=new-password></div><div><label for=p1>Same again</label><input id=p1 type=password maxlength=200 autocomplete=new-password></div></div><p class=dim style="margin-top:8px">For opening your Studio on your phone, at least 10 characters. You can also set it later on the Phone page.</p></div></details></section>
 <div class=end><button class=go>Continue</button><button type=button id=prev hidden>Back</button></div><p id=say role=alert></p>
 </form>

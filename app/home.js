@@ -6,10 +6,7 @@
   const V = window.OfficeVoice;
   const B = window.StudioBrain;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const nice = w => {
-    w = called(w || "");
-    return w && w[0].toUpperCase() + w.slice(1);
-  };
+  const nice = w => w ? w[0].toUpperCase() + w.slice(1) : "";
   const keep = (k, v) => {
     try {
       if (v === undefined) return localStorage.getItem("home:" + k);
@@ -19,10 +16,7 @@
     }
   };
   // Everyone on the team. Add a line here for a new agent; "soon" shows a place that is not built yet.
-  const team = [
-    { id: "aideone", name: "AideOne", tint: "#c194ff" },
-    { id: "aidetwo", name: "AideTwo", tint: "#5affee" }
-  ];
+  const team = [...seated.map(i => ({ id: recipients[i], name: names[i], tint: tints[i], i }))];
   const crew = team.filter(a => !a.soon);
 
   const css = document.createElement("style");
@@ -100,6 +94,14 @@ body.home-on header,body.home-on main { visibility:hidden }
 #home .top button { color:#8fb3d2; transition:color .2s,text-shadow .2s }
 #home .top button:hover,#home .top button.on { color:#d6faff; text-shadow:0 0 14px #43e8ff }
 #home .team { position:absolute; left:34px; top:50%; transform:translateY(-58%); display:grid; gap:26px }
+#home .team:has(.ag:nth-child(5)) {
+  gap:12px;
+  max-height:64vh;
+  overflow-y:auto;
+  scrollbar-width:none;
+  padding:6px
+}
+#home .team:has(.ag:nth-child(5)) .o { width:46px!important; height:46px!important; font-size:17px!important }
 #home .ag {
   --a:#fff;
   display:flex!important;
@@ -182,6 +184,7 @@ body.home-on header,body.home-on main { visibility:hidden }
   line-height:1.35;
   margin-top:3px
 }
+#home .win .part { margin:26px 0 4px }
 #home .say {
   position:absolute;
   left:50%;
@@ -392,7 +395,7 @@ body.home-on header,body.home-on main { visibility:hidden }
       '<div class=team></div><div class=now></div>' +
       '<div class=say role=status aria-live=polite><canvas class=rings aria-hidden=true></canvas><div class=state></div><div class=cap></div><button type=button class=cancel data-h=cancel hidden></button></div>' +
       '<form><button type=button class=mic data-h=mic aria-label="Talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input maxlength=4000 autocomplete=off aria-label="Say or type what you want" placeholder="Say it, or type it"><button type=button class=how data-h=how hidden></button></form>' +
-      '<div class=tips>what needs me &nbsp;·&nbsp; show messages &nbsp;·&nbsp; or ask for anything</div>' +
+      '<div class=tips>what needs me &nbsp;·&nbsp; my day &nbsp;·&nbsp; show messages &nbsp;·&nbsp; or ask for anything</div>' +
       '<div class=win hidden tabindex=-1></div>';
   document.body.append(el);
   const q = s => el.querySelector(s);
@@ -420,7 +423,6 @@ body.home-on header,body.home-on main { visibility:hidden }
   let lastRun = "";
 
   // ---- What the words mean ----
-  const alias = {};
   function projectIn(text) {
     const t = " " + text.toLowerCase() + " ";
     let best = -1;
@@ -433,7 +435,7 @@ body.home-on header,body.home-on main { visibility:hidden }
       }
     });
     if (best >= 0) return best;
-    return rooms.findIndex((n, r) => visibleRoom(r) && alias[n] && alias[n].test(t));
+    return -1;
   }
   const goWords = /^(please )?(show|open|go to|pull up|bring up|take me to|let me see|switch to|see|view)\b( me\b)?( up\b)?/i;
   const doWords = /^(please |can you |could you |i want you to |i need you to |go ahead and |let'?s )*(build|fix|make|add|write|create|change|update|clean|research|finish|test|improve|redesign|polish|remove|rename|draft|design|set up|look into|find out|work on|plan|install|sort|organi[sz]e|get|put)\b/i;
@@ -452,15 +454,6 @@ body.home-on header,body.home-on main { visibility:hidden }
       asks && /needs me|decisions?/.test(rest)
     )
       return () => tasks(true);
-    if (window.StudioDiscord) {
-      if (/^(what('?s| is) new|any(thing)? new|news|any (new )?messages) (on|in|from) discord$/.test(t))
-        return () => say(StudioDiscord.news());
-      if (/^(the )?discord( messages| channels?)?$/.test(rest || t))
-        return () => {
-          say(StudioDiscord.news());
-          StudioDiscord.show();
-        };
-    }
     if (
       window.StudioPictures &&
       /^(pictures?|photos?|images?|concepts?|concept (pictures?|photos?|art))$/.test(rest || t)
@@ -471,14 +464,29 @@ body.home-on header,body.home-on main { visibility:hidden }
       };
     if (
       window.StudioMoney &&
-      /^(money|crypto|coins?|stocks?|(the )?stock market|finances?|portfolio|overview)( (page|screen|overview))?$/.test(
+      /^(money|crypto|coins?|stocks?|(the )?stock market|finances?|bills? and money|portfolio|overview)( (page|screen|overview))?$/.test(
         rest || t
       )
     )
       return () => {
-        say("Here is your money.");
+        say("Here are your finances.");
         leave(() => StudioMoney.show());
       };
+    if (
+      /^((my |the )?(morning |daily )?brief(ing)?|brief me|what did i miss|what happened (overnight|last night))$/.test(
+        rest || t
+      )
+    )
+      return () => brief();
+    if (
+      window.StudioToday &&
+      /^(today|(my |the )?day|agenda|schedule|calendar|to.?dos?)( (page|screen|list))?$/.test(rest || t)
+    )
+      return () => leave(() => StudioToday.show());
+    if (window.StudioTeam && /^(team|agents?|the table)( (page|screen))?$/.test(rest || t))
+      return () => leave(() => StudioTeam.show());
+    if (window.StudioBackup && /^(back ?ups?|copies)( (page|screen))?$/.test(rest || t))
+      return () => leave(() => StudioBackup.show());
     if (window.StudioMusic && /^(music|spotify|songs?|playlists?)( (page|screen|player))?$/.test(rest || t))
       return () => {
         say("Here is the music.");
@@ -510,10 +518,10 @@ body.home-on header,body.home-on main { visibility:hidden }
     return null;
   }
   function whom(text) {
-    const m = text.match(/^\s*(?:hey |ok(?:ay)? |hi )?(AideOne|aideone|AideTwo|aidetwo)\b[\s,:.!-]*/i);
+    const m = text.match(new RegExp("^\\s*(?:hey |ok(?:ay)? |hi )?(" + anyName + ")\\b[\\s,:.!-]*", "i"));
     if (!m) return { to: target, text };
     const rest = text.slice(m[0].length).trim();
-    const id = /AideOne|aideone/i.test(m[1]) ? "aideone" : "aidetwo";
+    const id = recipients[namedIn(m[1])[0]];
     return rest ? { to: id, text: rest } : { to: id, text: "" };
   }
   const isTask = text => manner ? manner === "task" : doWords.test(text) && !/\?\s*$/.test(text);
@@ -789,6 +797,146 @@ body.home-on header,body.home-on main { visibility:hidden }
     who === "owner"
       ? { name: "OwnerName", tint: "#8fdcff" }
       : team.find(a => a.id === who) || { name: nice(who), tint: "#43e8ff" };
+  // ---- The morning brief: what finished overnight, what needs the owner, what the day holds, and how the money moved. It is put
+  // together here from what the Studio already knows, so it costs nothing and asks no agent. ----
+  let moved = null;
+  function overnight() {
+    const from = new Date();
+    from.setDate(from.getDate() - 1);
+    from.setHours(18, 0, 0, 0);
+    const since = p => Date.parse(p.time) >= from.getTime();
+    const ids = new Set();
+    const done = record
+      .filter(x => x.s === "Done" && since(x) && visibleRoom(x.r) && !ids.has(x.id) && ids.add(x.id))
+      .map(x => ({ r: x.r, title: x.title, i: tickets.findIndex(t => t.id === x.id) }))
+      .filter(x => x.i < 0 || tickets[x.i].s === "Done"); // one that was opened again is not finished
+    return {
+      done,
+      said: log.map((p, i) => ({ p, i })).filter(({ p }) => p.who !== "owner" && since(p)),
+      needs: tickets.map((t, i) => [t, i]).filter(([t]) => visibleRoom(t.r) && t.s === "Needs you")
+    };
+  }
+  const things = (n, one, many) => n + " " + (n === 1 ? one : many);
+  function briefPage() {
+    const o = overnight();
+    const day = window.StudioToday ? StudioToday.ahead() : { due: [], plan: [] };
+    const part = (name, html) => html && '<div class="eye part">' + name + "</div>" + html;
+    const line = (h, i, tint, title, small) =>
+      '<button type=button class=item data-h=' +
+        h +
+        " data-i=" +
+        i +
+        ' style="--c:' +
+        tint +
+        '">' +
+        esc(title) +
+        (small ? "<small>" + esc(small) + "</small>" : "") +
+        "</button>";
+    const hm = m => new Date(2020, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString([], {
+      hour: "numeric",
+      minute: "2-digit"
+    });
+    const pct = v => (v >= 0 ? "up " : "down ") + Math.abs(v).toFixed(1) + "%";
+    const h = new Date().getHours();
+    show(
+      "brief",
+      0,
+      "#ffd9a0",
+      "<div class=eye>" +
+        esc(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })) +
+        "</div><h2>" +
+        (h >= 4 && h < 12 ? "Morning brief" : "Your brief") +
+        "</h2>" +
+        part(
+          "Needs you",
+          o.needs.length
+            ? o.needs.slice(0, 5).map(([t, i]) => item(t, i)).join("") +
+              (o.needs.length > 5 ? line("needs", 0, "#ff4fd8", "All " + o.needs.length) : "")
+            : "<div class=txt>Nothing is waiting for you.</div>"
+        ) +
+        part(
+          "Finished since last night",
+          (o.done.length
+            ? o.done
+              .slice(0, 6)
+              .map(x =>
+                x.i < 0 ? '<div class=txt>' + esc(plain(x.title)) + "</div>" : item(tickets[x.i], x.i))
+              .join("")
+            : "<div class=txt>No tasks were finished.</div>") +
+            o.said
+              .slice(0, 3)
+              .map(({ p, i }) => line(
+                "post",
+                i,
+                person(p.who).tint,
+                person(p.who).name + ": " + plain(p.body).split("\n")[0].slice(0, 110),
+                fmt(p.time)
+              ))
+              .join("")
+        ) +
+        part(
+          "Your day",
+          day.plan
+            .slice(0, 3)
+            .map(x => '<div class=txt>' + hm(x.start) + "  " + esc(x.text) + "</div>")
+            .join("") +
+            day.due
+              .slice(0, 5)
+              .map(t => line(
+                "today",
+                0,
+                colors[t.r],
+                t.text,
+                (t.late ? "Late" : "Today") + " · " + rooms[t.r]
+              ))
+              .join("") +
+            (day.due.length > 5 ? line("today", 0, "#6ff0c0", "All " + day.due.length + " to-dos") : "") ||
+            "<div class=txt>Nothing is due today.</div>"
+        ) +
+        (window.StudioMoney
+          ? part(
+            "Your money",
+            !moved
+              ? "<div class=txt>Checking prices…</div>"
+              : moved.error
+              ? "<div class=txt>Prices could not be loaded just now.</div>"
+              : !moved.any
+              ? "<div class=txt>Nothing to follow yet. Add coins or stocks on Finances.</div>"
+              : moved.pct == null
+              ? "<div class=txt>Prices are still on their way. Open Finances in a minute.</div>"
+              : line(
+                "finances",
+                0,
+                moved.pct >= 0 ? "#6ff0c0" : "#ffb9a8",
+                (moved.pct >= 0 ? "Up " : "Down ") + Math.abs(moved.pct).toFixed(1) + "% in the last day",
+                moved.top.map(x => x.name + " " + pct(x.pct)).join(", ") +
+                  (moved.stocks ? ". Stocks: last trading day." : "")
+              )
+          )
+          : "")
+    );
+    return o;
+  }
+  function brief() {
+    moved = null;
+    const o = briefPage();
+    say(
+      (o.done.length
+        ? things(o.done.length, "task", "tasks") + " finished since last night. "
+        : "No tasks finished since last night. ") +
+        (o.needs.length
+          ? things(o.needs.length, "thing needs", "things need") + " you."
+          : "Nothing needs you.")
+    );
+    if (window.StudioMoney)
+      StudioMoney
+        .today()
+        .catch(e => (console.warn("The brief has no prices:", e.message), { error: true }))
+        .then(m => {
+          moved = m;
+          if (showing && showing.kind === "brief") briefPage();
+        });
+  }
   function messages() {
     show(
       "messages",
@@ -902,7 +1050,8 @@ body.home-on header,body.home-on main { visibility:hidden }
     const t = v && !moveTo(w.text);
     how.hidden = !t;
     if (t) {
-      how.textContent = isTask(w.text) ? "Start a task" : w.to === "both" ? "Ask both" : "Ask " + nice(w.to);
+      how.textContent =
+        isTask(w.text) ? "Start a task" : w.to === "both" ? "Ask " + everyoneWord : "Ask " + nice(w.to);
       how.title = "Tap to switch between asking and starting a task";
     }
   }
@@ -923,18 +1072,21 @@ body.home-on header,body.home-on main { visibility:hidden }
       const part = run && (run.team || []).find(m => m.id === a.id);
       const live = h.state === "working" || part && part.state === "working";
       const say =
-        live
+        a.soon
+          ? built(a)
+          : live
           ? run ? "Working" : "Thinking"
           : part && part.state === "done"
           ? "Finished"
           : h.state === "failed"
-          ? "Could not answer"
+          ? "No answer"
           : "Standing by";
       return '<button type=button class="ag' +
+          (a.soon ? " soon" : "") +
           (live ? " live" : "") +
           (target === a.id ? " on" : "") +
           '" data-h=' +
-          "agent" +
+          (a.soon ? "soon" : "agent") +
           ' data-i=' +
           a.id +
           ' style="--a:' +
@@ -942,7 +1094,7 @@ body.home-on header,body.home-on main { visibility:hidden }
           '" aria-pressed=' +
           (target === a.id) +
           "><span class=o>" +
-          faceOf(crew.indexOf(a)) +
+          (a.soon ? a.name[0] : faceOf(a.i)) +
           "</span><div><b>" +
           a.name +
           "</b><small>" +
@@ -956,9 +1108,22 @@ body.home-on header,body.home-on main { visibility:hidden }
     const needs = tickets.filter(t => visibleRoom(t.r) && t.s === "Needs you").length;
     const last = log.find(p => p.who !== "owner");
     const rows = [];
+    const hour = new Date().getHours();
+    if (hour >= 4 && hour < 12) {
+      const n = overnight().done.length;
+      rows.push(["#ffd9a0", "Morning brief", n ? n + " finished overnight" : "Ready to read", "brief"]);
+    }
     if (run) rows.push(["#ffb347", "Working on", run.title, "tasks"]);
     if (needs)
       rows.push(["#ff4fd8", "Needs you", needs + (needs === 1 ? " decision" : " decisions"), "needs"]);
+    const day = window.StudioToday && StudioToday.counts();
+    if (day && day.late + day.today)
+      rows.push([
+        day.late ? "#ffb9a8" : "#6ff0c0",
+        "Today",
+        day.late + day.today + " to do" + (day.late ? ", " + day.late + " late" : ""),
+        "today"
+      ]);
     if (last)
       rows.push([person(last.who).tint, "Latest", plain(last.body).split("\n")[0].slice(0, 90), "last"]);
     const now = rows.map(r =>
@@ -1026,6 +1191,7 @@ body.home-on header,body.home-on main { visibility:hidden }
     lastRun = over;
     if (showing && showing.kind === "project") project(showing.key, true);
     else if (showing && showing.kind === "messages" && fresh.length) messages();
+    else if (showing && showing.kind === "brief") briefPage();
   }
 
   // ---- The light line: a thin LED bar at rest. It becomes the voice, sweeps while the team thinks,
@@ -1298,6 +1464,13 @@ body.home-on header,body.home-on main { visibility:hidden }
         leave(() => action("edit", +i));
       },
       messages,
+      brief,
+      finances() {
+        leave(() => StudioMoney.show());
+      },
+      today() {
+        leave(() => StudioToday.show());
+      },
       last() {
         const p = log.find(x => x.who !== "owner");
         if (p) message(p, "Latest");
@@ -1631,7 +1804,7 @@ body.pics-on #rail button.on:not(#picsBtn) {
     q(".body").innerHTML =
       html
         ? html + "</div>"
-        : "<div class=none>No pictures yet. Add one here, or ask AideOne or AideTwo for a concept.</div>";
+        : "<div class=none>No pictures yet. Add one here, or ask an agent for a concept.</div>";
     eye.disconnect();
     el.querySelectorAll(".card img").forEach(i => eye.observe(i));
     if (open) {
@@ -1711,7 +1884,6 @@ body.pics-on #rail button.on:not(#picsBtn) {
     el.style.top = Math.round(wide ? h.bottom : r.bottom) + "px";
   }
   async function show() {
-    if (window.StudioDiscord) StudioDiscord.hide(true);
     if (el.hidden) {
       from = document.activeElement;
       el.hidden = false;
@@ -1870,7 +2042,7 @@ body { background:none!important }
     k.fillRect(0, 0, 128, 4);
     return s;
   });
-  const N = 1200;
+  const N = innerWidth < 760 ? 700 : 1200;
   const all = Array.from(
     { length: N },
     () => ({
@@ -1937,7 +2109,8 @@ body { background:none!important }
       return;
     }
     requestAnimationFrame(frame);
-    if (t - last < 30) return;
+    if (t - last < (/^(today|backup|team2)$/.test(c.parentNode.id) ? 120 : 30))
+      return; // barely visible behind the text pages
     const dt = Math.min(.06, (t - last) / 1000);
     last = t;
     const run = host && host.run;
